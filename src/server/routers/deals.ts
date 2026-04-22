@@ -4,6 +4,22 @@ import { z } from 'zod';
 import { publicProcedure, router } from '../trpc';
 import type { Scenario } from '../context';
 import scenariosFixture from '../fixtures/scenarios.json';
+import {
+  __resetActivityEventLog,
+  appendEvent,
+  getEventsForOffer,
+  getEventsSince,
+  getLatestSeq,
+} from '../events/log';
+import { projectOfferFromEvents } from '../events/projection';
+import type {
+  ActivityEvent,
+  Actor,
+  Bucket,
+  OfferPatch,
+  OfferSnapshot,
+  ScenarioKey,
+} from '../events/types';
 
 const eventSchema = z.object({
   id: z.string(),
@@ -64,9 +80,6 @@ const responseSchema = z.object({
   }),
 });
 
-type Bucket = 'pending' | 'in_progress' | 'completed';
-type ScenarioKey = 'tracking' | 'needs_attention' | 'in_progress' | 'rewarded';
-
 const BUCKETS = ['pending', 'in_progress', 'completed'] as const satisfies readonly Bucket[];
 const SCENARIO_KEYS = [
   'tracking',
@@ -75,76 +88,57 @@ const SCENARIO_KEYS = [
   'rewarded',
 ] as const satisfies readonly ScenarioKey[];
 
-type FixtureEntry = {
-  _bucket: Bucket;
-  _createdAtMinutesAgo: number | null;
-  _startedAtMinutesAgo: number | null;
-  _lastCompletedAtMinutesAgo: number | null;
-  _eventCompletedAtMinutesAgo: (number | null)[];
-  id: string;
-  title: string;
-  icon_url: string;
-  images: { default: string | null; medium: string | null; large: string | null };
-  assets: { images: Record<string, unknown>; video_url: string | null; screenshots: unknown[] };
-  description: string;
-  secondary_description: string;
-  additional_information: string;
-  detailed_highlights: unknown;
-  supported_platforms: string[];
-  offer_status: string;
-  payout: string;
-  requirements: string;
-  redirect_url: string;
-  categories: string[];
-  events: Array<{
-    id: string;
-    name: string;
-    payout: string | null;
-    is_completed: boolean;
-    days_remaining: number | null;
-    is_expired: boolean;
-    display_order: number;
-    is_side_quest: boolean;
-  }>;
-  support_url: string | null;
-  partner_slug: string;
-  metric_value: unknown;
-  payout_boost_factor: unknown;
-  featured_copy: unknown;
-  user_offer_activity: { status: string | null };
-  offer_progress_state: unknown;
-};
-
+type FixtureEntry = Omit<OfferSnapshot, 'scenario_key'>;
 type FixtureShape = Record<ScenarioKey, FixtureEntry[]>;
 
 function cloneFixture(): FixtureShape {
   return JSON.parse(JSON.stringify(scenariosFixture)) as FixtureShape;
 }
 
-const store: FixtureShape = cloneFixture();
+const store = new Map<string, OfferSnapshot>();
+
+const SEED_ACTOR: Actor = { kind: 'system' };
+const USER_ACTOR: Actor = { kind: 'user', id: 'demo-user' };
+
+function reprojectOffer(offerId: string): OfferSnapshot | null {
+  const events = getEventsForOffer(offerId);
+  const snapshot = projectOfferFromEvents(events);
+  if (snapshot) {
+    store.set(offerId, snapshot);
+  } else {
+    store.delete(offerId);
+  }
+  return snapshot;
+}
 
 export function __resetActivityStore(): void {
+  store.clear();
+  __resetActivityEventLog();
   const seed = cloneFixture();
-  for (const key of SCENARIO_KEYS) {
-    store[key] = seed[key];
+  for (const scenarioKey of SCENARIO_KEYS) {
+    for (const entry of seed[scenarioKey]) {
+      const snapshot: OfferSnapshot = { ...entry, scenario_key: scenarioKey };
+      appendEvent({
+        kind: 'offer_created',
+        actor: SEED_ACTOR,
+        offer_id: snapshot.id,
+        payload: snapshot,
+      });
+      store.set(snapshot.id, snapshot);
+    }
   }
 }
 
-function findEntry(id: string): { key: ScenarioKey; index: number } | null {
-  for (const key of SCENARIO_KEYS) {
-    const index = store[key].findIndex((entry) => entry.id === id);
-    if (index !== -1) return { key, index };
-  }
-  return null;
-}
+__resetActivityStore();
 
 function minutesAgo(minutes: number | null, now: Date): string | null {
   if (minutes == null) return null;
   return new Date(now.getTime() - minutes * 60_000).toISOString();
 }
 
-function buildOffer(entry: FixtureEntry, now: Date): z.infer<typeof offerSchema> {
+function buildOffer(snapshot: OfferSnapshot, now: Date): z.infer<typeof offerSchema> {
   const {
+    scenario_key: _scenarioKey,
     _bucket,
     _createdAtMinutesAgo,
     _startedAtMinutesAgo,
@@ -153,7 +147,8 @@ function buildOffer(entry: FixtureEntry, now: Date): z.infer<typeof offerSchema>
     events,
     user_offer_activity,
     ...rest
-  } = entry;
+  } = snapshot;
+  void _scenarioKey;
   void _bucket;
 
   return {
@@ -254,17 +249,27 @@ const deleteResponseSchema = z.object({
   }),
 });
 
+const activityEventSchema = z.custom<ActivityEvent>(
+  (value) => typeof value === 'object' && value !== null && 'kind' in value && 'seq' in value,
+);
+
+const eventsResponseSchema = z.object({
+  events: z.array(activityEventSchema),
+  latest_seq: z.number(),
+});
+
 type CreateInput = z.infer<typeof createInputSchema>;
 type UpdatePatch = z.infer<typeof updatePatchSchema>;
 
-function buildEntryFromCreate(input: CreateInput): FixtureEntry {
+function buildSnapshotFromCreate(input: CreateInput): OfferSnapshot {
   return {
+    id: randomUUID(),
+    scenario_key: input.scenario,
     _bucket: input.bucket,
     _createdAtMinutesAgo: input.created_at_minutes_ago,
     _startedAtMinutesAgo: input.started_at_minutes_ago,
     _lastCompletedAtMinutesAgo: input.last_completed_at_minutes_ago,
     _eventCompletedAtMinutesAgo: [],
-    id: randomUUID(),
     title: input.title,
     icon_url: input.icon_url,
     images: { default: null, medium: null, large: null },
@@ -290,30 +295,34 @@ function buildEntryFromCreate(input: CreateInput): FixtureEntry {
   };
 }
 
-function applyPatch(entry: FixtureEntry, patch: UpdatePatch): FixtureEntry {
-  const next: FixtureEntry = { ...entry };
-  if (patch.title !== undefined) next.title = patch.title;
-  if (patch.partner_slug !== undefined) next.partner_slug = patch.partner_slug;
-  if (patch.payout !== undefined) next.payout = patch.payout;
-  if (patch.icon_url !== undefined) next.icon_url = patch.icon_url;
-  if (patch.description !== undefined) next.description = patch.description;
-  if (patch.secondary_description !== undefined) next.secondary_description = patch.secondary_description;
-  if (patch.additional_information !== undefined) next.additional_information = patch.additional_information;
-  if (patch.requirements !== undefined) next.requirements = patch.requirements;
-  if (patch.redirect_url !== undefined) next.redirect_url = patch.redirect_url;
-  if (patch.offer_status !== undefined) next.offer_status = patch.offer_status;
-  if (patch.supported_platforms !== undefined) next.supported_platforms = patch.supported_platforms;
-  if (patch.categories !== undefined) next.categories = patch.categories;
-  if (patch.bucket !== undefined) next._bucket = patch.bucket;
+function resolvePatch(patch: UpdatePatch): OfferPatch {
+  const out: OfferPatch = {};
+  if (patch.title !== undefined) out.title = patch.title;
+  if (patch.partner_slug !== undefined) out.partner_slug = patch.partner_slug;
+  if (patch.payout !== undefined) out.payout = patch.payout;
+  if (patch.icon_url !== undefined) out.icon_url = patch.icon_url;
+  if (patch.description !== undefined) out.description = patch.description;
+  if (patch.secondary_description !== undefined)
+    out.secondary_description = patch.secondary_description;
+  if (patch.additional_information !== undefined)
+    out.additional_information = patch.additional_information;
+  if (patch.requirements !== undefined) out.requirements = patch.requirements;
+  if (patch.redirect_url !== undefined) out.redirect_url = patch.redirect_url;
+  if (patch.offer_status !== undefined) out.offer_status = patch.offer_status;
+  if (patch.supported_platforms !== undefined)
+    out.supported_platforms = patch.supported_platforms;
+  if (patch.categories !== undefined) out.categories = patch.categories;
+  if (patch.bucket !== undefined) out._bucket = patch.bucket;
   if (patch.user_offer_activity_status !== undefined) {
-    next.user_offer_activity = { status: patch.user_offer_activity_status };
+    out.user_offer_activity = { status: patch.user_offer_activity_status };
   }
-  if (patch.created_at_minutes_ago !== undefined) next._createdAtMinutesAgo = patch.created_at_minutes_ago;
-  if (patch.started_at_minutes_ago !== undefined) next._startedAtMinutesAgo = patch.started_at_minutes_ago;
-  if (patch.last_completed_at_minutes_ago !== undefined) {
-    next._lastCompletedAtMinutesAgo = patch.last_completed_at_minutes_ago;
-  }
-  return next;
+  if (patch.created_at_minutes_ago !== undefined)
+    out._createdAtMinutesAgo = patch.created_at_minutes_ago;
+  if (patch.started_at_minutes_ago !== undefined)
+    out._startedAtMinutesAgo = patch.started_at_minutes_ago;
+  if (patch.last_completed_at_minutes_ago !== undefined)
+    out._lastCompletedAtMinutesAgo = patch.last_completed_at_minutes_ago;
+  return out;
 }
 
 export const dealsRouter = router({
@@ -322,55 +331,93 @@ export const dealsRouter = router({
     .output(responseSchema)
     .query(({ ctx }) => {
       const now = new Date();
-      const entries = keysForScenario(ctx.scenario).flatMap((key) => store[key]);
+      const allowed = new Set(keysForScenario(ctx.scenario));
       const bucketed: Record<Bucket, z.infer<typeof offerSchema>[]> = {
         pending: [],
         in_progress: [],
         completed: [],
       };
-      for (const entry of entries) {
-        bucketed[entry._bucket].push(buildOffer(entry, now));
+      for (const snapshot of store.values()) {
+        if (!allowed.has(snapshot.scenario_key)) continue;
+        bucketed[snapshot._bucket].push(buildOffer(snapshot, now));
       }
       return { data: bucketed };
+    }),
+
+  getActivityEvents: publicProcedure
+    .input(z.object({ since_seq: z.number().int().nonnegative().default(0) }))
+    .output(eventsResponseSchema)
+    .query(({ input }) => {
+      return {
+        events: getEventsSince(input.since_seq),
+        latest_seq: getLatestSeq(),
+      };
     }),
 
   createActivityOfferPlacement: publicProcedure
     .input(createInputSchema)
     .output(mutationResponseSchema)
     .mutation(({ input }) => {
-      const entry = buildEntryFromCreate(input);
-      store[input.scenario].push(entry);
-      return { data: buildOffer(entry, new Date()) };
+      const snapshot = buildSnapshotFromCreate(input);
+      appendEvent({
+        kind: 'offer_created',
+        actor: USER_ACTOR,
+        offer_id: snapshot.id,
+        payload: snapshot,
+      });
+      const projected = reprojectOffer(snapshot.id);
+      if (!projected) {
+        throw new TRPCError({
+          code: 'INTERNAL_SERVER_ERROR',
+          message: 'Projection failed after offer_created',
+        });
+      }
+      return { data: buildOffer(projected, new Date()) };
     }),
 
   updateActivityOfferPlacement: publicProcedure
     .input(updateInputSchema)
     .output(mutationResponseSchema)
     .mutation(({ input }) => {
-      const found = findEntry(input.id);
-      if (!found) {
+      if (!store.has(input.id)) {
         throw new TRPCError({
           code: 'NOT_FOUND',
           message: `No activity offer placement found with id "${input.id}"`,
         });
       }
-      const updated = applyPatch(store[found.key][found.index], input.patch);
-      store[found.key][found.index] = updated;
-      return { data: buildOffer(updated, new Date()) };
+      const resolved = resolvePatch(input.patch);
+      appendEvent({
+        kind: 'offer_updated',
+        actor: USER_ACTOR,
+        offer_id: input.id,
+        patch: resolved,
+      });
+      const projected = reprojectOffer(input.id);
+      if (!projected) {
+        throw new TRPCError({
+          code: 'INTERNAL_SERVER_ERROR',
+          message: 'Projection failed after offer_updated',
+        });
+      }
+      return { data: buildOffer(projected, new Date()) };
     }),
 
   deleteActivityOfferPlacement: publicProcedure
     .input(deleteInputSchema)
     .output(deleteResponseSchema)
     .mutation(({ input }) => {
-      const found = findEntry(input.id);
-      if (!found) {
+      if (!store.has(input.id)) {
         throw new TRPCError({
           code: 'NOT_FOUND',
           message: `No activity offer placement found with id "${input.id}"`,
         });
       }
-      store[found.key].splice(found.index, 1);
+      appendEvent({
+        kind: 'offer_deleted',
+        actor: USER_ACTOR,
+        offer_id: input.id,
+      });
+      reprojectOffer(input.id);
       return { data: { id: input.id, deleted: true } };
     }),
 });
