@@ -22,8 +22,10 @@ export default function HomePage() {
         Super — My Activity demo
       </Typography>
       <Typography variant="body1" color="text.secondary" sx={{ maxWidth: 480 }}>
-        Reward-clarity redesign for Super.com&rsquo;s Earn surface. This is the
-        scaffold from Slot 1 of the phased execution plan.
+        Reward-clarity redesign for Super.com&rsquo;s Earn surface.
+      </Typography>
+      <Typography variant="body2" color="text.secondary">
+        By Alex Yates
       </Typography>
       <Button component={Link} href="/earn/activity" variant="contained" size="large">
         Open My Activity
