@@ -102,7 +102,7 @@ export function NeedsAttentionStrip({ count, onReview }: Props) {
             opacity: 0.9,
           }}
         >
-          I didn&rsquo;t detect activity yet — reopen the app or get help.
+          We didn&rsquo;t detect activity yet — reopen the app or get help.
         </Typography>
       </Box>
       <Button

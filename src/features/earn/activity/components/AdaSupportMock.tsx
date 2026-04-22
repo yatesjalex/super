@@ -63,12 +63,12 @@ export function AdaSupportMock({ open, payload, onClose, onContinue }: Props) {
           Ada support (demo stub)
         </Typography>
         <Typography component="span" variant="h3" sx={{ display: 'block', mt: 0.5 }}>
-          How can I help?
+          How can we help?
         </Typography>
       </DialogTitle>
       <DialogContent>
         <Typography variant="body2" sx={{ color: 'text.secondary', mb: 1.5 }}>
-          This is the context I&rsquo;d hand off to Ada in a real integration.
+          This is the context we&rsquo;d hand off to Ada in a real integration.
         </Typography>
         <Box
           component="pre"
