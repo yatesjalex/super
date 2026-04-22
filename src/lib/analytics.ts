@@ -3,7 +3,11 @@ export type TrackEvent =
   | 'my_activity_refresh_clicked'
   | 'my_activity_card_clicked'
   | 'my_activity_support_clicked'
-  | 'my_activity_try_again_clicked';
+  | 'my_activity_try_again_clicked'
+  | 'my_activity_redeem_clicked'
+  | 'my_activity_history_clicked'
+  | 'my_activity_needs_attention_review_clicked'
+  | 'my_activity_chip_tab_clicked';
 
 export function track(event: TrackEvent, props: Record<string, unknown> = {}): void {
   console.log('[track]', event, props);

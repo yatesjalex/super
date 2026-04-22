@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
@@ -12,11 +12,14 @@ import {
   AdaSupportMock,
   type AdaSupportPayload,
 } from '@/features/earn/activity/components/AdaSupportMock';
+import { ChipTabs } from '@/features/earn/activity/components/ChipTabs';
 import { MyActivityPageHeader } from '@/features/earn/activity/components/MyActivityPageHeader';
-import { PartnerShelf } from '@/features/earn/activity/components/PartnerShelf';
+import { NeedsAttentionStrip } from '@/features/earn/activity/components/NeedsAttentionStrip';
+import { PinkHero } from '@/features/earn/activity/components/PinkHero';
 import { useActivityOfferPlacements } from '@/features/earn/activity/hooks/useActivityOfferPlacements';
 import { useRefreshActivity } from '@/features/earn/activity/hooks/useRefreshActivity';
 import type { ActivityStatus } from '@/features/earn/activity/lib/deriveActivityStatus';
+import { deriveActivityTotals } from '@/features/earn/activity/lib/deriveActivityTotals';
 import type { ActivityOffer } from '@/features/earn/activity/lib/types';
 import { track } from '@/lib/analytics';
 
@@ -39,7 +42,7 @@ function LoadingState() {
         <Skeleton
           key={i}
           variant="rectangular"
-          height={132}
+          height={96}
           sx={{ borderRadius: 3 }}
           animation="wave"
         />
@@ -79,6 +82,12 @@ export default function MyActivityPage() {
   const { refresh, isRefreshing } = useRefreshActivity();
 
   const [adaPayload, setAdaPayload] = useState<AdaSupportPayload | null>(null);
+  const [tab, setTab] = useState<'for_you' | 'activity' | 'offers'>('activity');
+
+  const totals = useMemo(
+    () => deriveActivityTotals({ inProgress, tracking, rewarded, needsAttention }),
+    [inProgress, tracking, rewarded, needsAttention],
+  );
 
   const totalCount =
     needsAttention.length + inProgress.length + tracking.length + rewarded.length;
@@ -133,77 +142,129 @@ export default function MyActivityPage() {
     [],
   );
 
+  const handleRedeemClick = useCallback(() => {
+    track('my_activity_redeem_clicked');
+  }, []);
+
+  const handleHistoryClick = useCallback(() => {
+    track('my_activity_history_clicked');
+  }, []);
+
+  const handleNaReviewClick = useCallback(() => {
+    track('my_activity_needs_attention_review_clicked');
+    const firstOffer = needsAttention[0];
+    if (firstOffer) {
+      setAdaPayload({ offer: firstOffer.offer, derivedStatus: 'needs_attention' });
+    }
+  }, [needsAttention]);
+
+  const handleChipChange = useCallback(
+    (id: 'for_you' | 'activity' | 'offers') => {
+      setTab(id);
+      track('my_activity_chip_tab_clicked', { tab: id });
+    },
+    [],
+  );
+
   const closeAda = useCallback(() => setAdaPayload(null), []);
 
   return (
     <Box
       component="main"
       sx={{
-        maxWidth: 720,
-        mx: 'auto',
-        px: { xs: 2, sm: 3 },
-        py: { xs: 3, sm: 5 },
+        minHeight: '100vh',
+        background: (theme) => theme.palette.glass.pageBg,
       }}
     >
-      <MyActivityPageHeader
-        lastSyncedAt={lastSyncedAt}
-        onRefresh={handleRefresh}
-        isRefreshing={isRefreshing}
-      />
+      <Box
+        sx={{
+          maxWidth: 960,
+          mx: 'auto',
+          px: { xs: 2, sm: 3, md: 4 },
+          py: { xs: 3, sm: 5 },
+        }}
+      >
+        <ChipTabs active={tab} onChange={handleChipChange} />
 
-      {isError && (
-        <Alert
-          severity="warning"
-          action={
-            <Button color="inherit" size="small" onClick={handleRefresh}>
-              Retry
-            </Button>
-          }
-          sx={{ mb: 3 }}
-        >
-          {hasEverLoaded
-            ? 'We couldn\u2019t refresh just now. Showing the last synced view.'
-            : 'We couldn\u2019t load your activity. Try again in a moment.'}
-        </Alert>
-      )}
+        <PinkHero
+          totals={totals}
+          onRedeemClick={handleRedeemClick}
+          onHistoryClick={handleHistoryClick}
+        />
 
-      {isLoading && <LoadingState />}
+        <MyActivityPageHeader
+          lastSyncedAt={lastSyncedAt}
+          onRefresh={handleRefresh}
+          isRefreshing={isRefreshing}
+        />
 
-      {!isLoading && isEmpty && <EmptyState />}
+        {isError && (
+          <Alert
+            severity="warning"
+            action={
+              <Button color="inherit" size="small" onClick={handleRefresh}>
+                Retry
+              </Button>
+            }
+            sx={{ mb: 3 }}
+          >
+            {hasEverLoaded
+              ? 'We couldn\u2019t refresh just now. Showing the last synced view.'
+              : 'We couldn\u2019t load your activity. Try again in a moment.'}
+          </Alert>
+        )}
 
-      {!isLoading && !isEmpty && (
-        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
-          <ActivitySection
-            title="Needs Attention"
-            offers={needsAttention}
-            onSupportClick={(offer) => handleSupportClick(offer, 'needs_attention')}
-            onTryAgainClick={handleTryAgainClick}
-            onCardClick={(offer) => handleCardClick(offer, 'needs_attention')}
+        {needsAttention.length > 0 && (
+          <NeedsAttentionStrip
+            count={needsAttention.length}
+            onReview={handleNaReviewClick}
           />
-          <ActivitySection
-            title="In Progress"
-            offers={inProgress}
-            onCardClick={(offer) => handleCardClick(offer, 'in_progress')}
-          />
-          <ActivitySection
-            title="Tracking"
-            offers={tracking}
-            onCardClick={(offer) => handleCardClick(offer, 'tracking')}
-          />
-          <ActivitySection
-            title="Rewarded"
-            offers={rewarded}
-            onCardClick={(offer) => handleCardClick(offer, 'rewarded')}
-          />
-          <PartnerShelf />
-        </Box>
-      )}
+        )}
 
-      <AdaSupportMock
-        open={adaPayload !== null}
-        payload={adaPayload}
-        onClose={closeAda}
-      />
+        {isLoading && <LoadingState />}
+
+        {!isLoading && isEmpty && <EmptyState />}
+
+        {!isLoading && !isEmpty && (
+          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3.5 }}>
+            <ActivitySection
+              title="Continue earning"
+              offers={inProgress}
+              accentStatus="in_progress"
+              itemMinWidth={280}
+              onCardClick={(offer) => handleCardClick(offer, 'in_progress')}
+            />
+            <ActivitySection
+              title="Tracking"
+              offers={tracking}
+              accentStatus="tracking"
+              itemMinWidth={360}
+              onCardClick={(offer) => handleCardClick(offer, 'tracking')}
+            />
+            <ActivitySection
+              title="Needs attention"
+              offers={needsAttention}
+              accentStatus="needs_attention"
+              itemMinWidth={360}
+              onSupportClick={(offer) => handleSupportClick(offer, 'needs_attention')}
+              onTryAgainClick={handleTryAgainClick}
+            />
+            <ActivitySection
+              title="Rewarded"
+              offers={rewarded}
+              accentStatus="rewarded"
+              itemMinWidth={360}
+              onCardClick={(offer) => handleCardClick(offer, 'rewarded')}
+            />
+          </Box>
+        )}
+
+        <AdaSupportMock
+          open={adaPayload !== null}
+          payload={adaPayload}
+          onClose={closeAda}
+        />
+      </Box>
     </Box>
   );
 }

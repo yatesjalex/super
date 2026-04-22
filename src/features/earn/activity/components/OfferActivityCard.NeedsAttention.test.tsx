@@ -17,59 +17,62 @@ afterEach(() => {
 });
 
 describe('OfferActivityCardNeedsAttention', () => {
-  it('renders the error copy and started timestamp', () => {
-    const started = new Date(NOW.getTime() - 3 * 60 * 60_000).toISOString();
+  it('renders title and the generic fallback reason copy', () => {
     renderWithTheme(
-      <OfferActivityCardNeedsAttention offer={makeOffer({ started_at: started })} />,
+      <OfferActivityCardNeedsAttention offer={makeOffer({ title: 'Instacart' })} />,
     );
+    expect(screen.getByText('Instacart')).toBeInTheDocument();
     expect(
-      screen.getByText(
-        /We didn.t detect your activity yet\. Try reopening the app, or get help\./,
-      ),
+      screen.getByText(/Activity not detected — try again or get help\./),
     ).toBeInTheDocument();
-    expect(screen.getByText('Started 3 h ago')).toBeInTheDocument();
   });
 
-  it('fires onSupportClick with the offer when "Get support" is clicked', async () => {
-    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
-    const onSupportClick = vi.fn();
-    const offer = makeOffer({ id: 'offer-42', partner_slug: 'adjoe' });
-
-    renderWithTheme(
-      <OfferActivityCardNeedsAttention offer={offer} onSupportClick={onSupportClick} />,
-    );
-
-    await user.click(screen.getByRole('button', { name: 'Get support' }));
-    expect(onSupportClick).toHaveBeenCalledTimes(1);
-    expect(onSupportClick).toHaveBeenCalledWith(offer);
-  });
-
-  it('renders "Try again" as a new-tab link to redirect_url', () => {
+  it('renders "Resolve" as a new-tab link to redirect_url', () => {
     const offer = makeOffer({ redirect_url: 'https://redirect.example.com/offer-99' });
     renderWithTheme(<OfferActivityCardNeedsAttention offer={offer} />);
 
-    const link = screen.getByRole('link', { name: 'Try again' });
+    const link = screen.getByRole('link', { name: /Resolve/ });
     expect(link).toHaveAttribute('href', 'https://redirect.example.com/offer-99');
     expect(link).toHaveAttribute('target', '_blank');
     expect(link).toHaveAttribute('rel', expect.stringContaining('noopener'));
   });
 
-  it('does not throw when onSupportClick is omitted', async () => {
-    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
-    renderWithTheme(<OfferActivityCardNeedsAttention offer={makeOffer()} />);
-    await user.click(screen.getByRole('button', { name: 'Get support' }));
-  });
-
-  it('fires onTryAgainClick with the offer when "Try again" is clicked', async () => {
+  it('fires onTryAgainClick with the offer when "Resolve" is clicked', async () => {
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     const onTryAgainClick = vi.fn();
     const offer = makeOffer({ id: 'offer-77' });
-
     renderWithTheme(
       <OfferActivityCardNeedsAttention offer={offer} onTryAgainClick={onTryAgainClick} />,
     );
-
-    await user.click(screen.getByRole('link', { name: 'Try again' }));
+    await user.click(screen.getByRole('link', { name: /Resolve/ }));
     expect(onTryAgainClick).toHaveBeenCalledWith(offer);
+  });
+
+  it('fires onSupportClick when the card body is clicked', async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    const onSupportClick = vi.fn();
+    const offer = makeOffer({ id: 'offer-42' });
+    renderWithTheme(
+      <OfferActivityCardNeedsAttention offer={offer} onSupportClick={onSupportClick} />,
+    );
+    await user.click(screen.getByRole('button', { name: /needs attention/i }));
+    expect(onSupportClick).toHaveBeenCalledWith(offer);
+  });
+
+  it('does not bubble card click when the Resolve link is clicked', async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    const onSupportClick = vi.fn();
+    const onTryAgainClick = vi.fn();
+    const offer = makeOffer();
+    renderWithTheme(
+      <OfferActivityCardNeedsAttention
+        offer={offer}
+        onSupportClick={onSupportClick}
+        onTryAgainClick={onTryAgainClick}
+      />,
+    );
+    await user.click(screen.getByRole('link', { name: /Resolve/ }));
+    expect(onTryAgainClick).toHaveBeenCalled();
+    expect(onSupportClick).not.toHaveBeenCalled();
   });
 });

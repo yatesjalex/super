@@ -1,7 +1,7 @@
 'use client';
 
 import Box from '@mui/material/Box';
-import IconButton from '@mui/material/IconButton';
+import Button from '@mui/material/Button';
 import Typography from '@mui/material/Typography';
 import { RelativeTimestamp } from './RelativeTimestamp';
 
@@ -18,8 +18,8 @@ function RefreshGlyph({ spinning }: { spinning: boolean }) {
       viewBox="0 0 24 24"
       aria-hidden
       sx={{
-        width: 20,
-        height: 20,
+        width: 14,
+        height: 14,
         fill: 'none',
         stroke: 'currentColor',
         strokeWidth: 2,
@@ -46,45 +46,46 @@ export function MyActivityPageHeader({ lastSyncedAt, onRefresh, isRefreshing = f
       component="header"
       sx={{
         display: 'flex',
-        flexDirection: 'column',
-        gap: 0.75,
-        mb: 3,
+        alignItems: 'flex-end',
+        justifyContent: 'space-between',
+        gap: 2,
+        mb: 2,
       }}
     >
-      <Box
-        sx={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: 2,
-        }}
-      >
+      <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5 }}>
         <Typography variant="h1" component="h1">
           My Activity
         </Typography>
-        <IconButton
-          aria-label="Refresh activity"
-          onClick={onRefresh}
-          disabled={!onRefresh || isRefreshing}
-          size="medium"
-          sx={{
-            border: (theme) => `1px solid ${theme.palette.divider}`,
-            borderRadius: 2,
-          }}
-        >
-          <RefreshGlyph spinning={isRefreshing} />
-        </IconButton>
+        <Typography variant="body2" sx={{ color: 'text.secondary' }} aria-live="polite">
+          {isRefreshing ? (
+            'Checking for updates\u2026'
+          ) : (
+            <>
+              <RelativeTimestamp
+                iso={lastSyncedAt ? lastSyncedAt.toISOString() : null}
+                prefix="Last updated"
+              />
+              {' · Rewards pay out as partners confirm your activity'}
+            </>
+          )}
+        </Typography>
       </Box>
-      <Typography variant="body2" sx={{ color: 'text.secondary' }} aria-live="polite">
-        {isRefreshing ? (
-          'Checking for updates…'
-        ) : (
-          <RelativeTimestamp
-            iso={lastSyncedAt ? lastSyncedAt.toISOString() : null}
-            prefix="Last updated"
-          />
-        )}
-      </Typography>
+      <Button
+        onClick={onRefresh}
+        disabled={!onRefresh || isRefreshing}
+        size="small"
+        startIcon={<RefreshGlyph spinning={isRefreshing} />}
+        sx={{
+          backgroundColor: (theme) => theme.palette.surface.card,
+          border: (theme) => `1px solid ${theme.palette.divider}`,
+          color: 'text.primary',
+          '&:hover': {
+            backgroundColor: (theme) => theme.palette.surface.muted,
+          },
+        }}
+      >
+        Refresh
+      </Button>
     </Box>
   );
 }

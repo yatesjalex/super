@@ -9,21 +9,21 @@ test.describe('My Activity page', () => {
     const sectionHeadings = page.getByRole('heading', { level: 2 });
     await expect(sectionHeadings.first()).toBeVisible();
     await expect(sectionHeadings).toHaveText([
-      'Needs Attention',
-      'In Progress',
+      'Continue earning',
       'Tracking',
+      'Needs attention',
       'Rewarded',
     ]);
   });
 
-  test('needs-attention: Get support opens Ada dialog with payload', async ({
+  test('needs-attention: review button opens Ada dialog with payload', async ({
     page,
   }) => {
     await page.goto('/earn/activity?scenario=needs-attention');
 
-    const supportButton = page.getByRole('button', { name: 'Get support' }).first();
-    await expect(supportButton).toBeVisible();
-    await supportButton.click();
+    const reviewButton = page.getByRole('button', { name: 'Review' });
+    await expect(reviewButton).toBeVisible();
+    await reviewButton.click();
 
     const dialog = page.getByRole('dialog');
     await expect(dialog).toBeVisible();
@@ -36,7 +36,7 @@ test.describe('My Activity page', () => {
     await page.goto('/earn/activity?scenario=in-progress');
 
     await expect(
-      page.getByRole('heading', { name: 'In Progress', level: 2 }),
+      page.getByRole('heading', { name: 'Continue earning', level: 2 }),
     ).toBeVisible();
 
     // Delay subsequent tRPC responses so the transient refreshing label is observable.
@@ -45,7 +45,7 @@ test.describe('My Activity page', () => {
       await route.continue();
     });
 
-    await page.getByRole('button', { name: 'Refresh activity' }).click();
+    await page.getByRole('button', { name: 'Refresh' }).click();
     await expect(page.getByText('Checking for updates…')).toBeVisible();
   });
 });
