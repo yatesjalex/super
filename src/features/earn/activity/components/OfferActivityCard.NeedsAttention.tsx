@@ -1,7 +1,7 @@
 'use client';
 
 import Box from '@mui/material/Box';
-import Link from '@mui/material/Link';
+import ButtonBase from '@mui/material/ButtonBase';
 import Typography from '@mui/material/Typography';
 import { useTheme } from '@mui/material/styles';
 import type { ActivityOffer } from '../lib/types';
@@ -36,9 +36,9 @@ type Props = {
   onTryAgainClick?: (offer: ActivityOffer) => void;
 };
 
-// v1 Single line — icon, title, reason (with orange dot), "Resolve →" link.
-// The Resolve link opens the offer's redirect_url (same as the old Try-again
-// link) so it honors the existing backend `redirect_url` contract.
+// Single-line layout: icon, title, reason (with orange dot), "Resolve →" button.
+// Resolve fires onTryAgainClick so the page can route the action (demo routes
+// it to the Coming Soon modal since offer.redirect_url doesn't resolve here).
 export function OfferActivityCardNeedsAttention({
   offer,
   onSupportClick,
@@ -106,15 +106,12 @@ export function OfferActivityCardNeedsAttention({
             </Box>
           </Box>
         </Box>
-        <Link
-          href={offer.redirect_url}
-          target="_blank"
-          rel="noopener noreferrer"
-          underline="none"
-          onClick={(event: React.MouseEvent<HTMLAnchorElement>) => {
+        <ButtonBase
+          onClick={(event: React.MouseEvent<HTMLButtonElement>) => {
             event.stopPropagation();
             onTryAgainClick?.(offer);
           }}
+          disableRipple
           sx={{
             fontSize: 13,
             fontWeight: 600,
@@ -124,11 +121,19 @@ export function OfferActivityCardNeedsAttention({
             gap: 0.5,
             flexShrink: 0,
             cursor: 'pointer',
+            borderRadius: 999,
+            px: 0.75,
+            py: 0.25,
+            transition: 'color 120ms',
             '&:hover': { color: tone.onSoft },
+            '&:focus-visible': {
+              outline: `2px solid ${tone.main}`,
+              outlineOffset: 2,
+            },
           }}
         >
           Resolve <ArrowGlyph />
-        </Link>
+        </ButtonBase>
       </Box>
     </GlassCard>
   );
