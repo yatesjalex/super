@@ -12,6 +12,7 @@ import {
   getLatestSeq,
 } from '../events/log';
 import { projectOfferFromEvents } from '../events/projection';
+import { buildOffer, type WireOffer } from '../events/buildOffer';
 import type {
   ActivityEvent,
   Actor,
@@ -130,43 +131,6 @@ export function __resetActivityStore(): void {
 }
 
 __resetActivityStore();
-
-function minutesAgo(minutes: number | null, now: Date): string | null {
-  if (minutes == null) return null;
-  return new Date(now.getTime() - minutes * 60_000).toISOString();
-}
-
-function buildOffer(snapshot: OfferSnapshot, now: Date): z.infer<typeof offerSchema> {
-  const {
-    scenario_key: _scenarioKey,
-    _bucket,
-    _createdAtMinutesAgo,
-    _startedAtMinutesAgo,
-    _lastCompletedAtMinutesAgo,
-    _eventCompletedAtMinutesAgo,
-    events,
-    user_offer_activity,
-    ...rest
-  } = snapshot;
-  void _scenarioKey;
-  void _bucket;
-
-  return {
-    ...rest,
-    events: events.map((event, idx) => ({
-      ...event,
-      completed_at: event.is_completed
-        ? minutesAgo(_eventCompletedAtMinutesAgo[idx] ?? _lastCompletedAtMinutesAgo, now)
-        : null,
-    })),
-    last_completed_at: minutesAgo(_lastCompletedAtMinutesAgo, now),
-    started_at: minutesAgo(_startedAtMinutesAgo, now),
-    user_offer_activity: {
-      status: user_offer_activity.status,
-      created_at: minutesAgo(_createdAtMinutesAgo, now),
-    },
-  };
-}
 
 function keysForScenario(scenario: Scenario): ScenarioKey[] {
   switch (scenario) {
@@ -332,7 +296,7 @@ export const dealsRouter = router({
     .query(({ ctx }) => {
       const now = new Date();
       const allowed = new Set(keysForScenario(ctx.scenario));
-      const bucketed: Record<Bucket, z.infer<typeof offerSchema>[]> = {
+      const bucketed: Record<Bucket, WireOffer[]> = {
         pending: [],
         in_progress: [],
         completed: [],

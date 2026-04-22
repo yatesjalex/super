@@ -23,6 +23,7 @@ import type { ActivityStatus } from '@/features/earn/activity/lib/deriveActivity
 import { deriveActivityTotals } from '@/features/earn/activity/lib/deriveActivityTotals';
 import type { ActivityOffer } from '@/features/earn/activity/lib/types';
 import { track } from '@/lib/analytics';
+import { useActivitySubscription } from '@/lib/realtime/useActivitySubscription';
 
 function LoadingState() {
   return (
@@ -81,6 +82,7 @@ export default function MyActivityPage() {
   const { tracking, inProgress, rewarded, needsAttention, isLoading, isError, lastSyncedAt } =
     useActivityOfferPlacements();
   const { refresh, isRefreshing } = useRefreshActivity();
+  const subscription = useActivitySubscription();
 
   const [adaPayload, setAdaPayload] = useState<AdaSupportPayload | null>(null);
   const [tab, setTab] = useState<'for_you' | 'activity' | 'offers'>('activity');
@@ -227,6 +229,8 @@ export default function MyActivityPage() {
           lastSyncedAt={lastSyncedAt}
           onRefresh={handleRefresh}
           isRefreshing={isRefreshing}
+          connectionStatus={subscription.status}
+          lastEventAt={subscription.lastEventAt}
         />
 
         {isError && (
