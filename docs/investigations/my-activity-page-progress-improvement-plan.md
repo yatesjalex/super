@@ -49,7 +49,7 @@ The smallest believable intervention is a **card upgrade plus a freshness model*
 | Screenshot 1 | `/earn/activity` page | Current My Activity rendering |
 | Screenshot 2 | `/earn/offer/:id` (install-confirmed drawer) | Rich progress model to borrow from |
 | Screenshot 3 | `/earn/offer/:id` (verifying-install drawer) | "We're verifying your install" state |
-| Architecture doc | [super-architecture.md](../../super-architecture.md) | Stack, API gateway, naming, observability |
+| Architecture doc | [super-architecture.md](../super-architecture.md) | Stack, API gateway, naming, observability |
 
 ---
 
