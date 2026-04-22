@@ -237,3 +237,116 @@ describe('store reset between tests', () => {
     expect(allIds.every((id) => !id.startsWith('temp-'))).toBe(true);
   });
 });
+
+describe('deals.getActivityEvents', () => {
+  it('returns one offer_created event per seeded fixture entry', async () => {
+    const list = await caller('mixed').getActivityOfferPlacements({ device_platform: 'web' });
+    const fixtureIds = [
+      ...list.data.pending,
+      ...list.data.in_progress,
+      ...list.data.completed,
+    ].map((entry) => entry.id);
+
+    const result = await caller().getActivityEvents({ since_seq: 0 });
+    const createdEvents = result.events.filter((event) => event.kind === 'offer_created');
+    const createdIds = createdEvents.map((event) => event.offer_id);
+
+    expect(createdIds.sort()).toEqual([...fixtureIds].sort());
+    expect(result.latest_seq).toBe(result.events.length);
+  });
+
+  it('returns only events with seq > since_seq', async () => {
+    const initial = await caller().getActivityEvents({ since_seq: 0 });
+    const baseline = initial.latest_seq;
+
+    await caller().createActivityOfferPlacement({
+      device_platform: 'web',
+      scenario: 'tracking',
+      bucket: 'pending',
+      title: 'New Event Trigger',
+      partner_slug: 'demo',
+      payout: '5.00',
+    });
+
+    const delta = await caller().getActivityEvents({ since_seq: baseline });
+    expect(delta.events).toHaveLength(1);
+    expect(delta.events[0].kind).toBe('offer_created');
+    expect(delta.latest_seq).toBe(baseline + 1);
+  });
+
+  it('appends offer_created when createActivityOfferPlacement is called', async () => {
+    const created = await caller().createActivityOfferPlacement({
+      device_platform: 'web',
+      scenario: 'tracking',
+      bucket: 'pending',
+      title: 'Event Sourced',
+      partner_slug: 'demo',
+      payout: '1.00',
+    });
+
+    const result = await caller().getActivityEvents({ since_seq: 0 });
+    const event = result.events.find(
+      (e) => e.kind === 'offer_created' && e.offer_id === created.data.id,
+    );
+    expect(event).toBeDefined();
+  });
+
+  it('appends offer_updated when updateActivityOfferPlacement is called', async () => {
+    const created = await caller().createActivityOfferPlacement({
+      device_platform: 'web',
+      scenario: 'tracking',
+      bucket: 'pending',
+      title: 'Before',
+      partner_slug: 'demo',
+      payout: '1.00',
+    });
+    const beforeUpdate = await caller().getActivityEvents({ since_seq: 0 });
+
+    await caller().updateActivityOfferPlacement({
+      device_platform: 'web',
+      id: created.data.id,
+      patch: { title: 'After' },
+    });
+
+    const afterUpdate = await caller().getActivityEvents({ since_seq: beforeUpdate.latest_seq });
+    expect(afterUpdate.events).toHaveLength(1);
+    expect(afterUpdate.events[0].kind).toBe('offer_updated');
+    expect(afterUpdate.events[0].offer_id).toBe(created.data.id);
+  });
+
+  it('appends offer_deleted when deleteActivityOfferPlacement is called', async () => {
+    const created = await caller().createActivityOfferPlacement({
+      device_platform: 'web',
+      scenario: 'tracking',
+      bucket: 'pending',
+      title: 'To Delete',
+      partner_slug: 'demo',
+      payout: '1.00',
+    });
+    const beforeDelete = await caller().getActivityEvents({ since_seq: 0 });
+
+    await caller().deleteActivityOfferPlacement({
+      device_platform: 'web',
+      id: created.data.id,
+    });
+
+    const afterDelete = await caller().getActivityEvents({ since_seq: beforeDelete.latest_seq });
+    expect(afterDelete.events).toHaveLength(1);
+    expect(afterDelete.events[0].kind).toBe('offer_deleted');
+    expect(afterDelete.events[0].offer_id).toBe(created.data.id);
+  });
+
+  it('does not append an event for failed mutations', async () => {
+    const before = await caller().getActivityEvents({ since_seq: 0 });
+
+    await expect(
+      caller().deleteActivityOfferPlacement({
+        device_platform: 'web',
+        id: 'does-not-exist',
+      }),
+    ).rejects.toThrow();
+
+    const after = await caller().getActivityEvents({ since_seq: before.latest_seq });
+    expect(after.events).toEqual([]);
+  });
+});
