@@ -6,7 +6,7 @@ Guidance for Claude (and other AI agents) working in this repo. Read this first.
 
 ## 1. What this repo is
 
-This is a **from-scratch demo** of a proposed improvement to the **My Activity** page on [super.com](https://www.super.com)'s Earn surface. The improvement is a four-state user-facing reward-tracking model (Tracking / In Progress / Rewarded / Needs Attention) built on top of the existing `deals.getActivityOfferPlacements` tRPC response.
+This is a **from-scratch demo** of a proposed improvement to the **My Activity** page on Super.com's Earn surface — live at [https://www.super.com/earn/activity](https://www.super.com/earn/activity) (auth required to view real state). The improvement is a four-state user-facing reward-tracking model (Tracking / In Progress / Rewarded / Needs Attention) built on top of the existing `deals.getActivityOfferPlacements` tRPC response.
 
 - **Not inside Super's private codebase.** We do not have their source.
 - **Architecture, naming, and API shape are mirrored** from publicly-observable HAR traffic and the reverse-engineered architecture doc.
@@ -206,7 +206,7 @@ pnpm check                     # tsc --noEmit + eslint
 pnpm test                      # vitest run
 pnpm exec playwright test      # end-to-end
 
-# Demo scenarios (all on localhost:3000)
+# Demo scenarios (all on localhost:3000; path mirrors https://www.super.com/earn/activity)
 /earn/activity                          # defaults to mixed
 /earn/activity?scenario=mixed
 /earn/activity?scenario=tracking
