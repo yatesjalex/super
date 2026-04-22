@@ -68,7 +68,7 @@ function EmptyState() {
         Nothing here yet.
       </Typography>
       <Typography variant="body2" sx={{ color: 'text.secondary', maxWidth: 360 }}>
-        Start a Super Earn offer and it&rsquo;ll show up here the moment we see activity.
+        Start a Super Earn offer and it&rsquo;ll show up here the moment I see activity.
       </Typography>
       <Button component={Link} href="/earn" variant="contained" sx={{ mt: 1 }}>
         Browse Earn offers
@@ -240,8 +240,8 @@ export default function MyActivityPage() {
             sx={{ mb: 3 }}
           >
             {hasEverLoaded
-              ? 'We couldn\u2019t refresh just now. Showing the last synced view.'
-              : 'We couldn\u2019t load your activity. Try again in a moment.'}
+              ? 'I couldn\u2019t refresh just now. Showing the last synced view.'
+              : 'I couldn\u2019t load your activity. Try again in a moment.'}
           </Alert>
         )}
 

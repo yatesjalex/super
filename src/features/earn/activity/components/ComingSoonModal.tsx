@@ -126,7 +126,7 @@ export function ComingSoonModal({ open, feature, onClose }: Props) {
           <Box component="strong" sx={{ fontWeight: 700 }}>
             {label}
           </Box>{' '}
-          isn&rsquo;t wired up in this demo yet. We&rsquo;ll ship it in the next
+          isn&rsquo;t wired up in this demo yet. I&rsquo;ll ship it in the next
           iteration.
         </Typography>
       </Box>
