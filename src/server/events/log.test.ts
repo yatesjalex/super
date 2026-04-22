@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   __resetActivityEventLog,
   appendEvent,
@@ -6,6 +6,7 @@ import {
   getEventsForOffer,
   getEventsSince,
   getLatestSeq,
+  onAppend,
 } from './log';
 import type { ActivityEventInput, OfferSnapshot } from './types';
 
@@ -108,5 +109,18 @@ describe('activity event log', () => {
     expect(getLatestSeq()).toBe(0);
     const next = appendEvent(created('offer-3'));
     expect(next.seq).toBe(1);
+  });
+
+  it('notifies onAppend listeners after each append', () => {
+    const listener = vi.fn();
+    const unsubscribe = onAppend(listener);
+
+    const event = appendEvent(created('offer-notify'));
+    expect(listener).toHaveBeenCalledTimes(1);
+    expect(listener.mock.calls[0][0]).toEqual(event);
+
+    unsubscribe();
+    appendEvent(created('offer-silent'));
+    expect(listener).toHaveBeenCalledTimes(1);
   });
 });

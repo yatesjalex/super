@@ -3,12 +3,16 @@
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Typography from '@mui/material/Typography';
+import type { SubscriptionStatus } from '@/lib/realtime/useActivitySubscription';
+import { ConnectionPill } from './ConnectionPill';
 import { RelativeTimestamp } from './RelativeTimestamp';
 
 type Props = {
   lastSyncedAt: Date | null;
   onRefresh?: () => void;
   isRefreshing?: boolean;
+  connectionStatus?: SubscriptionStatus;
+  lastEventAt?: number | null;
 };
 
 function RefreshGlyph({ spinning }: { spinning: boolean }) {
@@ -40,7 +44,13 @@ function RefreshGlyph({ spinning }: { spinning: boolean }) {
   );
 }
 
-export function MyActivityPageHeader({ lastSyncedAt, onRefresh, isRefreshing = false }: Props) {
+export function MyActivityPageHeader({
+  lastSyncedAt,
+  onRefresh,
+  isRefreshing = false,
+  connectionStatus,
+  lastEventAt = null,
+}: Props) {
   return (
     <Box
       component="header"
@@ -53,9 +63,14 @@ export function MyActivityPageHeader({ lastSyncedAt, onRefresh, isRefreshing = f
       }}
     >
       <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5 }}>
-        <Typography variant="h1" component="h1">
-          My Activity
-        </Typography>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
+          <Typography variant="h1" component="h1">
+            My Activity
+          </Typography>
+          {connectionStatus && (
+            <ConnectionPill status={connectionStatus} lastEventAt={lastEventAt} />
+          )}
+        </Box>
         <Typography variant="body2" sx={{ color: 'text.secondary' }} aria-live="polite">
           {isRefreshing ? (
             'Checking for updates\u2026'
