@@ -193,6 +193,12 @@ export default function MyActivityPage() {
 
   const closeAda = useCallback(() => setAdaPayload(null), []);
 
+  const handleAdaContinue = useCallback(() => {
+    track('my_activity_ada_continue_clicked');
+    setAdaPayload(null);
+    openComingSoon('Chat support');
+  }, [openComingSoon]);
+
   return (
     <Box
       component="main"
@@ -288,6 +294,7 @@ export default function MyActivityPage() {
           open={adaPayload !== null}
           payload={adaPayload}
           onClose={closeAda}
+          onContinue={handleAdaContinue}
         />
 
         <ComingSoonModal
