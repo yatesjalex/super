@@ -7,7 +7,9 @@ export type TrackEvent =
   | 'my_activity_redeem_clicked'
   | 'my_activity_history_clicked'
   | 'my_activity_needs_attention_review_clicked'
-  | 'my_activity_chip_tab_clicked';
+  | 'my_activity_chip_tab_clicked'
+  | 'my_activity_coming_soon_opened'
+  | 'my_activity_ada_continue_clicked';
 
 export function track(event: TrackEvent, props: Record<string, unknown> = {}): void {
   console.log('[track]', event, props);

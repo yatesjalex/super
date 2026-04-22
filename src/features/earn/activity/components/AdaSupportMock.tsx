@@ -19,9 +19,14 @@ type Props = {
   open: boolean;
   payload: AdaSupportPayload | null;
   onClose: () => void;
+  // Fired when the primary "Continue in chat" action is taken. Lets the parent
+  // route the intent (e.g., open a "Coming soon" modal in the demo) instead of
+  // just dismissing the dialog. Falls back to onClose when not provided.
+  onContinue?: () => void;
 };
 
-export function AdaSupportMock({ open, payload, onClose }: Props) {
+export function AdaSupportMock({ open, payload, onClose, onContinue }: Props) {
+  const handleContinue = onContinue ?? onClose;
   const serialized = payload
     ? JSON.stringify(
         {
@@ -87,7 +92,7 @@ export function AdaSupportMock({ open, payload, onClose }: Props) {
         </Box>
       </DialogContent>
       <DialogActions sx={{ px: 3, pb: 2.5 }}>
-        <Button onClick={onClose} variant="contained">
+        <Button onClick={handleContinue} variant="contained">
           Continue in chat →
         </Button>
       </DialogActions>

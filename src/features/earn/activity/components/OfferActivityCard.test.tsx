@@ -44,11 +44,11 @@ describe('OfferActivityCard dispatcher', () => {
     expect(screen.getByText('+$25.00')).toBeInTheDocument();
   });
 
-  it('renders the NeedsAttention variant (Resolve link)', () => {
+  it('renders the NeedsAttention variant (Resolve button)', () => {
     renderWithTheme(
       <OfferActivityCard status="needs_attention" offer={makeOffer()} />,
     );
-    expect(screen.getByRole('link', { name: /Resolve/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Resolve/ })).toBeInTheDocument();
   });
 
   it('fires onCardClick for in_progress cards when activated', async () => {

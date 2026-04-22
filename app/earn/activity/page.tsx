@@ -13,6 +13,7 @@ import {
   type AdaSupportPayload,
 } from '@/features/earn/activity/components/AdaSupportMock';
 import { ChipTabs } from '@/features/earn/activity/components/ChipTabs';
+import { ComingSoonModal } from '@/features/earn/activity/components/ComingSoonModal';
 import { MyActivityPageHeader } from '@/features/earn/activity/components/MyActivityPageHeader';
 import { NeedsAttentionStrip } from '@/features/earn/activity/components/NeedsAttentionStrip';
 import { PinkHero } from '@/features/earn/activity/components/PinkHero';
@@ -83,6 +84,13 @@ export default function MyActivityPage() {
 
   const [adaPayload, setAdaPayload] = useState<AdaSupportPayload | null>(null);
   const [tab, setTab] = useState<'for_you' | 'activity' | 'offers'>('activity');
+  const [comingSoonFeature, setComingSoonFeature] = useState<string | null>(null);
+
+  const openComingSoon = useCallback((feature: string) => {
+    setComingSoonFeature(feature);
+    track('my_activity_coming_soon_opened', { feature });
+  }, []);
+  const closeComingSoon = useCallback(() => setComingSoonFeature(null), []);
 
   const totals = useMemo(
     () => deriveActivityTotals({ inProgress, tracking, rewarded, needsAttention }),
@@ -128,9 +136,13 @@ export default function MyActivityPage() {
     [],
   );
 
-  const handleTryAgainClick = useCallback((offer: ActivityOffer) => {
-    track('my_activity_try_again_clicked', { offer_id: offer.id });
-  }, []);
+  const handleTryAgainClick = useCallback(
+    (offer: ActivityOffer) => {
+      track('my_activity_try_again_clicked', { offer_id: offer.id });
+      openComingSoon('Resolve flow');
+    },
+    [openComingSoon],
+  );
 
   const handleCardClick = useCallback(
     (offer: ActivityOffer, derivedStatus: ActivityStatus) => {
@@ -138,17 +150,26 @@ export default function MyActivityPage() {
         offer_id: offer.id,
         derived_status: derivedStatus,
       });
+      const label =
+        derivedStatus === 'in_progress'
+          ? 'Offer details'
+          : derivedStatus === 'tracking'
+            ? 'Tracking details'
+            : 'Reward details';
+      openComingSoon(label);
     },
-    [],
+    [openComingSoon],
   );
 
   const handleRedeemClick = useCallback(() => {
     track('my_activity_redeem_clicked');
-  }, []);
+    openComingSoon('Redeem rewards');
+  }, [openComingSoon]);
 
   const handleHistoryClick = useCallback(() => {
     track('my_activity_history_clicked');
-  }, []);
+    openComingSoon('Rewards history');
+  }, [openComingSoon]);
 
   const handleNaReviewClick = useCallback(() => {
     track('my_activity_needs_attention_review_clicked');
@@ -160,13 +181,23 @@ export default function MyActivityPage() {
 
   const handleChipChange = useCallback(
     (id: 'for_you' | 'activity' | 'offers') => {
-      setTab(id);
       track('my_activity_chip_tab_clicked', { tab: id });
+      if (id === 'activity') {
+        setTab(id);
+        return;
+      }
+      openComingSoon(id === 'for_you' ? 'For you' : 'Offers');
     },
-    [],
+    [openComingSoon],
   );
 
   const closeAda = useCallback(() => setAdaPayload(null), []);
+
+  const handleAdaContinue = useCallback(() => {
+    track('my_activity_ada_continue_clicked');
+    setAdaPayload(null);
+    openComingSoon('Chat support');
+  }, [openComingSoon]);
 
   return (
     <Box
@@ -263,6 +294,13 @@ export default function MyActivityPage() {
           open={adaPayload !== null}
           payload={adaPayload}
           onClose={closeAda}
+          onContinue={handleAdaContinue}
+        />
+
+        <ComingSoonModal
+          open={comingSoonFeature !== null}
+          feature={comingSoonFeature}
+          onClose={closeComingSoon}
         />
       </Box>
     </Box>

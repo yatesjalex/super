@@ -44,7 +44,7 @@ describe('AdaSupportMock', () => {
     expect(pre.textContent).toContain('"derived_status": "needs_attention"');
   });
 
-  it('fires onClose when "Continue in chat" is clicked', async () => {
+  it('falls back to onClose when "Continue in chat" is clicked and no onContinue is provided', async () => {
     const user = userEvent.setup();
     const onClose = vi.fn();
     renderWithTheme(
@@ -57,5 +57,23 @@ describe('AdaSupportMock', () => {
 
     await user.click(screen.getByRole('button', { name: /Continue in chat/ }));
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('prefers onContinue over onClose when both are provided so the parent can route the intent', async () => {
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    const onContinue = vi.fn();
+    renderWithTheme(
+      <AdaSupportMock
+        open
+        payload={{ offer: makeOffer(), derivedStatus: 'needs_attention' }}
+        onClose={onClose}
+        onContinue={onContinue}
+      />,
+    );
+
+    await user.click(screen.getByRole('button', { name: /Continue in chat/ }));
+    expect(onContinue).toHaveBeenCalledTimes(1);
+    expect(onClose).not.toHaveBeenCalled();
   });
 });
