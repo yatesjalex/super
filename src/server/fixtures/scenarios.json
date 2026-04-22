@@ -1,0 +1,230 @@
+{
+  "tracking": [
+    {
+      "_bucket": "pending",
+      "_createdAtMinutesAgo": 5,
+      "_startedAtMinutesAgo": 5,
+      "_lastCompletedAtMinutesAgo": null,
+      "_eventCompletedAtMinutesAgo": [],
+      "id": "c4e9f2a1-8b5d-4f7a-9c2e-1d3b6a8e0f42",
+      "title": "Animals & Coins - AOS",
+      "icon_url": "https://cdn.super.com/offers/animals-coins/icon.png",
+      "images": {
+        "default": null,
+        "medium": null,
+        "large": "https://cdn.super.com/offers/animals-coins/hero.png"
+      },
+      "assets": {
+        "images": {},
+        "video_url": null,
+        "screenshots": []
+      },
+      "description": "",
+      "secondary_description": "<p>Start playing to earn up to $42.50 in rewards.</p>",
+      "additional_information": "<p>Rewards pay out as you clear levels.</p>",
+      "detailed_highlights": null,
+      "supported_platforms": ["Android"],
+      "offer_status": "new",
+      "payout": "42.50",
+      "requirements": "",
+      "redirect_url": "https://api.super.getgokart.ai/offers/animals-coins/redirect?offerId=c4e9f2a1-8b5d-4f7a-9c2e-1d3b6a8e0f42",
+      "categories": ["Puzzle"],
+      "events": [],
+      "support_url": null,
+      "partner_slug": "gokart",
+      "metric_value": null,
+      "payout_boost_factor": null,
+      "featured_copy": null,
+      "user_offer_activity": {
+        "status": "INITIATED"
+      },
+      "offer_progress_state": null
+    }
+  ],
+  "needs_attention": [
+    {
+      "_bucket": "pending",
+      "_createdAtMinutesAgo": 185,
+      "_startedAtMinutesAgo": 185,
+      "_lastCompletedAtMinutesAgo": null,
+      "_eventCompletedAtMinutesAgo": [],
+      "id": "a7b3c1d4-2e5f-4a68-9d70-5c2e8f1b4a09",
+      "title": "Uber Eats",
+      "icon_url": "https://cdn.super.com/offers/uber-eats/icon.png",
+      "images": {
+        "default": null,
+        "medium": null,
+        "large": "https://cdn.super.com/offers/uber-eats/hero.png"
+      },
+      "assets": {
+        "images": {},
+        "video_url": null,
+        "screenshots": []
+      },
+      "description": "",
+      "secondary_description": "<p>Order from thousands of restaurants and earn up to $18.00.</p>",
+      "additional_information": "<p>Place your first order within 7 days to qualify.</p>",
+      "detailed_highlights": null,
+      "supported_platforms": ["IOS", "Android"],
+      "offer_status": "pending",
+      "payout": "18.00",
+      "requirements": "",
+      "redirect_url": "https://api.super.getgokart.ai/offers/uber-eats/redirect?offerId=a7b3c1d4-2e5f-4a68-9d70-5c2e8f1b4a09",
+      "categories": ["Food & Drink"],
+      "events": [],
+      "support_url": null,
+      "partner_slug": "adjoe",
+      "metric_value": null,
+      "payout_boost_factor": null,
+      "featured_copy": null,
+      "user_offer_activity": {
+        "status": "RETRY"
+      },
+      "offer_progress_state": null
+    },
+    {
+      "_bucket": "pending",
+      "_createdAtMinutesAgo": 260,
+      "_startedAtMinutesAgo": 260,
+      "_lastCompletedAtMinutesAgo": null,
+      "_eventCompletedAtMinutesAgo": [],
+      "id": "9f1e2a67-4c33-48b2-84d6-7a9e3b5c1d28",
+      "title": "Hulu+ Live TV",
+      "icon_url": "https://cdn.super.com/offers/hulu/icon.png",
+      "images": {
+        "default": null,
+        "medium": null,
+        "large": "https://cdn.super.com/offers/hulu/hero.png"
+      },
+      "assets": {
+        "images": {},
+        "video_url": null,
+        "screenshots": []
+      },
+      "description": "",
+      "secondary_description": "<p>Stream live TV and earn $25.00 when you start your subscription.</p>",
+      "additional_information": "<p>Must complete signup from the redirect link.</p>",
+      "detailed_highlights": null,
+      "supported_platforms": ["IOS", "Android"],
+      "offer_status": "pending",
+      "payout": "25.00",
+      "requirements": "",
+      "redirect_url": "https://api.super.getgokart.ai/offers/hulu-live/redirect?offerId=9f1e2a67-4c33-48b2-84d6-7a9e3b5c1d28",
+      "categories": ["Streaming"],
+      "events": [],
+      "support_url": null,
+      "partner_slug": "adjoe",
+      "metric_value": null,
+      "payout_boost_factor": null,
+      "featured_copy": null,
+      "user_offer_activity": {
+        "status": "RETRY"
+      },
+      "offer_progress_state": null
+    }
+  ],
+  "in_progress": [
+    {
+      "_bucket": "in_progress",
+      "_createdAtMinutesAgo": 2920,
+      "_startedAtMinutesAgo": 2920,
+      "_lastCompletedAtMinutesAgo": 720,
+      "_eventCompletedAtMinutesAgo": [720, null, null, null, null, null, null, null, null, null],
+      "id": "23fcf8db-1643-47ec-9f0e-38d55564a7f4",
+      "title": "Ball Sort Puzzle - Color Sort - Android",
+      "icon_url": "https://cdn.super.com/offers/ball-sort/icon.png",
+      "images": {
+        "default": null,
+        "medium": null,
+        "large": "https://cdn.super.com/offers/ball-sort/hero.png"
+      },
+      "assets": {
+        "images": {},
+        "video_url": "https://cdn.super.com/offers/ball-sort/trailer.mp4",
+        "screenshots": []
+      },
+      "description": "",
+      "secondary_description": "<p>Sort colored balls and earn up to $127.88 across 10 levels.</p>",
+      "additional_information": "<p>Complete each sort level in order to unlock the next reward.</p>",
+      "detailed_highlights": null,
+      "supported_platforms": ["IOS", "Android"],
+      "offer_status": "pending",
+      "payout": "127.88",
+      "requirements": "",
+      "redirect_url": "https://api.super.getgokart.ai/offers/ball-sort/redirect?offerId=23fcf8db-1643-47ec-9f0e-38d55564a7f4",
+      "categories": ["Puzzle"],
+      "events": [
+        { "id": "evt-bs-1", "name": "Install and Open", "payout": null, "is_completed": true, "days_remaining": null, "is_expired": false, "display_order": 1, "is_side_quest": false },
+        { "id": "evt-bs-2", "name": "Sort level 10 Completed", "payout": "0.38", "is_completed": false, "days_remaining": null, "is_expired": false, "display_order": 2, "is_side_quest": false },
+        { "id": "evt-bs-3", "name": "Sort level 25 Completed", "payout": "1.50", "is_completed": false, "days_remaining": null, "is_expired": false, "display_order": 3, "is_side_quest": false },
+        { "id": "evt-bs-4", "name": "Sort level 50 Completed", "payout": "4.00", "is_completed": false, "days_remaining": null, "is_expired": false, "display_order": 4, "is_side_quest": false },
+        { "id": "evt-bs-5", "name": "Sort level 75 Completed", "payout": "7.00", "is_completed": false, "days_remaining": null, "is_expired": false, "display_order": 5, "is_side_quest": false },
+        { "id": "evt-bs-6", "name": "Sort level 100 Completed", "payout": "12.00", "is_completed": false, "days_remaining": null, "is_expired": false, "display_order": 6, "is_side_quest": false },
+        { "id": "evt-bs-7", "name": "Sort level 150 Completed", "payout": "18.00", "is_completed": false, "days_remaining": null, "is_expired": false, "display_order": 7, "is_side_quest": false },
+        { "id": "evt-bs-8", "name": "Sort level 200 Completed", "payout": "25.00", "is_completed": false, "days_remaining": null, "is_expired": false, "display_order": 8, "is_side_quest": false },
+        { "id": "evt-bs-9", "name": "Sort level 275 Completed", "payout": "28.00", "is_completed": false, "days_remaining": null, "is_expired": false, "display_order": 9, "is_side_quest": false },
+        { "id": "evt-bs-10", "name": "Sort level 350 Completed", "payout": "32.00", "is_completed": false, "days_remaining": null, "is_expired": false, "display_order": 10, "is_side_quest": false }
+      ],
+      "support_url": null,
+      "partner_slug": "gokart",
+      "metric_value": null,
+      "payout_boost_factor": null,
+      "featured_copy": null,
+      "user_offer_activity": {
+        "status": "IN_PROGRESS"
+      },
+      "offer_progress_state": null
+    }
+  ],
+  "rewarded": [
+    {
+      "_bucket": "completed",
+      "_createdAtMinutesAgo": 14400,
+      "_startedAtMinutesAgo": 14400,
+      "_lastCompletedAtMinutesAgo": 4320,
+      "_eventCompletedAtMinutesAgo": [14400, 12960, 11520, 10080, 8640, 7200, 5760, 4320],
+      "id": "b8d9f0e1-7a2c-4e5b-9160-3c4d7f2a8b65",
+      "title": "Solitaire Cash - Win Real Money",
+      "icon_url": "https://cdn.super.com/offers/solitaire-cash/icon.png",
+      "images": {
+        "default": null,
+        "medium": null,
+        "large": "https://cdn.super.com/offers/solitaire-cash/hero.png"
+      },
+      "assets": {
+        "images": {},
+        "video_url": null,
+        "screenshots": []
+      },
+      "description": "",
+      "secondary_description": "<p>Play cash tournaments and earn $50.00 across 8 milestones.</p>",
+      "additional_information": "<p>All milestones completed.</p>",
+      "detailed_highlights": null,
+      "supported_platforms": ["IOS", "Android"],
+      "offer_status": "completed",
+      "payout": "50.00",
+      "requirements": "",
+      "redirect_url": "https://api.super.getgokart.ai/offers/solitaire-cash/redirect?offerId=b8d9f0e1-7a2c-4e5b-9160-3c4d7f2a8b65",
+      "categories": ["Card"],
+      "events": [
+        { "id": "evt-sc-1", "name": "Install and Open", "payout": null, "is_completed": true, "days_remaining": null, "is_expired": false, "display_order": 1, "is_side_quest": false },
+        { "id": "evt-sc-2", "name": "Play first tournament", "payout": "2.00", "is_completed": true, "days_remaining": null, "is_expired": false, "display_order": 2, "is_side_quest": false },
+        { "id": "evt-sc-3", "name": "Reach $5 in winnings", "payout": "4.00", "is_completed": true, "days_remaining": null, "is_expired": false, "display_order": 3, "is_side_quest": false },
+        { "id": "evt-sc-4", "name": "Reach $15 in winnings", "payout": "6.00", "is_completed": true, "days_remaining": null, "is_expired": false, "display_order": 4, "is_side_quest": false },
+        { "id": "evt-sc-5", "name": "Reach $30 in winnings", "payout": "8.00", "is_completed": true, "days_remaining": null, "is_expired": false, "display_order": 5, "is_side_quest": false },
+        { "id": "evt-sc-6", "name": "Reach $60 in winnings", "payout": "10.00", "is_completed": true, "days_remaining": null, "is_expired": false, "display_order": 6, "is_side_quest": false },
+        { "id": "evt-sc-7", "name": "Reach $100 in winnings", "payout": "12.00", "is_completed": true, "days_remaining": null, "is_expired": false, "display_order": 7, "is_side_quest": false },
+        { "id": "evt-sc-8", "name": "Reach $150 in winnings", "payout": "8.00", "is_completed": true, "days_remaining": null, "is_expired": false, "display_order": 8, "is_side_quest": false }
+      ],
+      "support_url": null,
+      "partner_slug": "gokart",
+      "metric_value": null,
+      "payout_boost_factor": null,
+      "featured_copy": null,
+      "user_offer_activity": {
+        "status": "REWARDED"
+      },
+      "offer_progress_state": null
+    }
+  ]
+}
