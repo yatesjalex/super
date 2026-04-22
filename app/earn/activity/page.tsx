@@ -1,58 +1,77 @@
 'use client';
 
+import Link from 'next/link';
+import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import Skeleton from '@mui/material/Skeleton';
 import Typography from '@mui/material/Typography';
-import { trpc } from '@/lib/trpc';
-import { OfferActivityCard } from '@/features/earn/activity/components/OfferActivityCard';
-import {
-  deriveActivityStatus,
-  type ActivityBucket,
-  type ActivityStatus,
-} from '@/features/earn/activity/lib/deriveActivityStatus';
-import type { ActivityOffer } from '@/features/earn/activity/lib/types';
+import { ActivitySection } from '@/features/earn/activity/components/ActivitySection';
+import { MyActivityPageHeader } from '@/features/earn/activity/components/MyActivityPageHeader';
+import { PartnerShelf } from '@/features/earn/activity/components/PartnerShelf';
+import { useActivityOfferPlacements } from '@/features/earn/activity/hooks/useActivityOfferPlacements';
 
-type PositionedOffer = {
-  offer: ActivityOffer;
-  bucket: ActivityBucket;
-  status: ActivityStatus;
-};
+function LoadingState() {
+  return (
+    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
+      <Typography
+        variant="overline"
+        sx={{
+          color: 'text.secondary',
+          fontSize: 12,
+          fontWeight: 600,
+          letterSpacing: '0.08em',
+          textTransform: 'uppercase',
+        }}
+      >
+        Loading activity
+      </Typography>
+      {[0, 1, 2].map((i) => (
+        <Skeleton
+          key={i}
+          variant="rectangular"
+          height={132}
+          sx={{ borderRadius: 3 }}
+          animation="wave"
+        />
+      ))}
+    </Box>
+  );
+}
 
-const STATUS_PRIORITY: Record<ActivityStatus, number> = {
-  needs_attention: 0,
-  in_progress: 1,
-  tracking: 2,
-  rewarded: 3,
-};
-
-function flatten(
-  data: {
-    data: {
-      pending: ActivityOffer[];
-      in_progress: ActivityOffer[];
-      completed: ActivityOffer[];
-    };
-  },
-): PositionedOffer[] {
-  const all: PositionedOffer[] = [];
-  (['pending', 'in_progress', 'completed'] as const).forEach((bucket) => {
-    for (const offer of data.data[bucket]) {
-      all.push({
-        offer,
-        bucket,
-        status: deriveActivityStatus({
-          bucket,
-          userOfferActivity: offer.user_offer_activity,
-        }),
-      });
-    }
-  });
-  return all.sort((a, b) => STATUS_PRIORITY[a.status] - STATUS_PRIORITY[b.status]);
+function EmptyState() {
+  return (
+    <Box
+      sx={{
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        gap: 1.5,
+        textAlign: 'center',
+        py: 8,
+      }}
+    >
+      <Typography variant="h3" component="p" sx={{ color: 'text.primary' }}>
+        Nothing here yet.
+      </Typography>
+      <Typography variant="body2" sx={{ color: 'text.secondary', maxWidth: 360 }}>
+        Start a Super Earn offer and it&rsquo;ll show up here the moment we see activity.
+      </Typography>
+      <Button component={Link} href="/earn" variant="contained" sx={{ mt: 1 }}>
+        Browse Earn offers
+      </Button>
+    </Box>
+  );
 }
 
 export default function MyActivityPage() {
-  const query = trpc.deals.getActivityOfferPlacements.useQuery({
-    device_platform: 'web',
-  });
+  const { tracking, inProgress, rewarded, needsAttention, isLoading, isError, lastSyncedAt, refetch } =
+    useActivityOfferPlacements();
+
+  const totalCount =
+    needsAttention.length + inProgress.length + tracking.length + rewarded.length;
+  const hasEverLoaded = lastSyncedAt !== null;
+  const isEmpty = hasEverLoaded && totalCount === 0;
 
   return (
     <Box
@@ -64,32 +83,35 @@ export default function MyActivityPage() {
         py: { xs: 3, sm: 5 },
       }}
     >
-      <Box sx={{ mb: 3 }}>
-        <Typography variant="h1" component="h1" sx={{ fontWeight: 700 }}>
-          My Activity
-        </Typography>
-        <Typography variant="body2" sx={{ color: 'text.secondary', mt: 0.5 }}>
-          Track what Super has verified, what&rsquo;s in progress, and what needs a hand.
-        </Typography>
-      </Box>
+      <MyActivityPageHeader lastSyncedAt={lastSyncedAt} onRefresh={refetch} />
 
-      {query.isLoading && (
-        <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-          Loading activity…
-        </Typography>
+      {isError && (
+        <Alert
+          severity="warning"
+          action={
+            <Button color="inherit" size="small" onClick={refetch}>
+              Retry
+            </Button>
+          }
+          sx={{ mb: 3 }}
+        >
+          {hasEverLoaded
+            ? 'We couldn\u2019t refresh just now. Showing the last synced view.'
+            : 'We couldn\u2019t load your activity. Try again in a moment.'}
+        </Alert>
       )}
 
-      {query.isError && (
-        <Typography variant="body2" sx={{ color: 'error.main' }}>
-          Something went wrong loading your activity.
-        </Typography>
-      )}
+      {isLoading && <LoadingState />}
 
-      {query.data && (
-        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
-          {flatten(query.data).map(({ offer, status }) => (
-            <OfferActivityCard key={offer.id} offer={offer} status={status} />
-          ))}
+      {!isLoading && isEmpty && <EmptyState />}
+
+      {!isLoading && !isEmpty && (
+        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+          <ActivitySection title="Needs Attention" offers={needsAttention} />
+          <ActivitySection title="In Progress" offers={inProgress} />
+          <ActivitySection title="Tracking" offers={tracking} />
+          <ActivitySection title="Rewarded" offers={rewarded} />
+          <PartnerShelf />
         </Box>
       )}
     </Box>
