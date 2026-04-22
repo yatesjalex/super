@@ -11,9 +11,14 @@ import { RelativeTimestamp } from './RelativeTimestamp';
 type Props = {
   offer: ActivityOffer;
   onSupportClick?: (offer: ActivityOffer) => void;
+  onTryAgainClick?: (offer: ActivityOffer) => void;
 };
 
-export function OfferActivityCardNeedsAttention({ offer, onSupportClick }: Props) {
+export function OfferActivityCardNeedsAttention({
+  offer,
+  onSupportClick,
+  onTryAgainClick,
+}: Props) {
   const theme = useTheme();
   const tone = theme.palette.activity.needs_attention;
 
@@ -43,6 +48,7 @@ export function OfferActivityCardNeedsAttention({ offer, onSupportClick }: Props
           target="_blank"
           rel="noopener noreferrer"
           underline="hover"
+          onClick={() => onTryAgainClick?.(offer)}
           sx={{
             fontSize: 14,
             fontWeight: 600,

@@ -10,10 +10,17 @@ type Props = {
   title: string;
   offers: PositionedOffer[];
   onSupportClick?: (offer: ActivityOffer) => void;
+  onTryAgainClick?: (offer: ActivityOffer) => void;
   onCardClick?: (offer: ActivityOffer) => void;
 };
 
-export function ActivitySection({ title, offers, onSupportClick, onCardClick }: Props) {
+export function ActivitySection({
+  title,
+  offers,
+  onSupportClick,
+  onTryAgainClick,
+  onCardClick,
+}: Props) {
   if (offers.length === 0) return null;
 
   return (
@@ -39,6 +46,7 @@ export function ActivitySection({ title, offers, onSupportClick, onCardClick }: 
             offer={offer}
             status={status}
             onSupportClick={onSupportClick}
+            onTryAgainClick={onTryAgainClick}
             onCardClick={onCardClick}
           />
         ))}

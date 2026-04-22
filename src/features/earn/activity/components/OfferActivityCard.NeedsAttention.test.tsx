@@ -59,4 +59,17 @@ describe('OfferActivityCardNeedsAttention', () => {
     renderWithTheme(<OfferActivityCardNeedsAttention offer={makeOffer()} />);
     await user.click(screen.getByRole('button', { name: 'Get support' }));
   });
+
+  it('fires onTryAgainClick with the offer when "Try again" is clicked', async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    const onTryAgainClick = vi.fn();
+    const offer = makeOffer({ id: 'offer-77' });
+
+    renderWithTheme(
+      <OfferActivityCardNeedsAttention offer={offer} onTryAgainClick={onTryAgainClick} />,
+    );
+
+    await user.click(screen.getByRole('link', { name: 'Try again' }));
+    expect(onTryAgainClick).toHaveBeenCalledWith(offer);
+  });
 });

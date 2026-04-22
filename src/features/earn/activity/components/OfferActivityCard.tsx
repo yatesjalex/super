@@ -17,6 +17,7 @@ type Props = {
   offer: ActivityOffer;
   status: ActivityStatus;
   onSupportClick?: (offer: ActivityOffer) => void;
+  onTryAgainClick?: (offer: ActivityOffer) => void;
   onCardClick?: (offer: ActivityOffer) => void;
 };
 
@@ -25,7 +26,13 @@ function initial(title: string): string {
   return trimmed.length > 0 ? trimmed[0]!.toUpperCase() : '?';
 }
 
-export function OfferActivityCard({ offer, status, onSupportClick, onCardClick }: Props) {
+export function OfferActivityCard({
+  offer,
+  status,
+  onSupportClick,
+  onTryAgainClick,
+  onCardClick,
+}: Props) {
   const theme = useTheme();
   const tone = theme.palette.activity[status];
   const isClickable = status === 'in_progress' || status === 'rewarded';
@@ -107,7 +114,11 @@ export function OfferActivityCard({ offer, status, onSupportClick, onCardClick }
       {status === 'in_progress' && <OfferActivityCardInProgress offer={offer} />}
       {status === 'rewarded' && <OfferActivityCardRewarded offer={offer} />}
       {status === 'needs_attention' && (
-        <OfferActivityCardNeedsAttention offer={offer} onSupportClick={onSupportClick} />
+        <OfferActivityCardNeedsAttention
+          offer={offer}
+          onSupportClick={onSupportClick}
+          onTryAgainClick={onTryAgainClick}
+        />
       )}
     </Box>
   );
