@@ -1,0 +1,239 @@
+import { TRPCError } from '@trpc/server';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import type { Context } from '../context';
+import { appRouter } from './_app';
+import { __resetActivityStore } from './deals';
+
+function caller(scenario: Context['scenario'] = 'mixed') {
+  return appRouter.createCaller({ scenario }).deals;
+}
+
+beforeEach(() => {
+  __resetActivityStore();
+});
+
+afterEach(() => {
+  __resetActivityStore();
+});
+
+describe('deals.createActivityOfferPlacement', () => {
+  it('creates an entry visible in the chosen scenario', async () => {
+    const result = await caller().createActivityOfferPlacement({
+      device_platform: 'web',
+      scenario: 'tracking',
+      bucket: 'pending',
+      title: 'New Demo Offer',
+      partner_slug: 'demo',
+      payout: '12.34',
+    });
+
+    expect(result.data.id).toMatch(/^[0-9a-f-]{36}$/);
+    expect(result.data.title).toBe('New Demo Offer');
+    expect(result.data.partner_slug).toBe('demo');
+    expect(result.data.payout).toBe('12.34');
+
+    const list = await caller('tracking').getActivityOfferPlacements({ device_platform: 'web' });
+    const ids = list.data.pending.map((entry) => entry.id);
+    expect(ids).toContain(result.data.id);
+  });
+
+  it('puts the new entry in the requested bucket', async () => {
+    const created = await caller().createActivityOfferPlacement({
+      device_platform: 'web',
+      scenario: 'in_progress',
+      bucket: 'in_progress',
+      title: 'Mid-progress Offer',
+      partner_slug: 'demo',
+      payout: '5.00',
+    });
+
+    const list = await caller('mixed').getActivityOfferPlacements({ device_platform: 'web' });
+    expect(list.data.in_progress.some((entry) => entry.id === created.data.id)).toBe(true);
+    expect(list.data.pending.some((entry) => entry.id === created.data.id)).toBe(false);
+    expect(list.data.completed.some((entry) => entry.id === created.data.id)).toBe(false);
+  });
+
+  it('rejects empty title', async () => {
+    await expect(
+      caller().createActivityOfferPlacement({
+        device_platform: 'web',
+        scenario: 'tracking',
+        bucket: 'pending',
+        title: '',
+        partner_slug: 'demo',
+        payout: '5.00',
+      }),
+    ).rejects.toThrow();
+  });
+
+  it('applies sensible defaults for optional fields', async () => {
+    const result = await caller().createActivityOfferPlacement({
+      device_platform: 'web',
+      scenario: 'tracking',
+      bucket: 'pending',
+      title: 'Defaults Offer',
+      partner_slug: 'demo',
+      payout: '1.00',
+    });
+
+    expect(result.data.icon_url).toBe('');
+    expect(result.data.description).toBe('');
+    expect(result.data.offer_status).toBe('new');
+    expect(result.data.supported_platforms).toEqual([]);
+    expect(result.data.categories).toEqual([]);
+    expect(result.data.events).toEqual([]);
+    expect(result.data.user_offer_activity.status).toBeNull();
+    expect(result.data.user_offer_activity.created_at).not.toBeNull();
+  });
+});
+
+describe('deals.updateActivityOfferPlacement', () => {
+  it('updates fields on an existing entry from the seed fixture', async () => {
+    const before = await caller('mixed').getActivityOfferPlacements({ device_platform: 'web' });
+    const target =
+      before.data.pending[0] ?? before.data.in_progress[0] ?? before.data.completed[0];
+    expect(target).toBeDefined();
+
+    const result = await caller().updateActivityOfferPlacement({
+      device_platform: 'web',
+      id: target.id,
+      patch: { title: 'Renamed Offer', payout: '99.99' },
+    });
+
+    expect(result.data.id).toBe(target.id);
+    expect(result.data.title).toBe('Renamed Offer');
+    expect(result.data.payout).toBe('99.99');
+  });
+
+  it('moves an entry between buckets when bucket is patched', async () => {
+    const created = await caller().createActivityOfferPlacement({
+      device_platform: 'web',
+      scenario: 'tracking',
+      bucket: 'pending',
+      title: 'Bucket Mover',
+      partner_slug: 'demo',
+      payout: '1.00',
+    });
+
+    await caller().updateActivityOfferPlacement({
+      device_platform: 'web',
+      id: created.data.id,
+      patch: { bucket: 'completed' },
+    });
+
+    const list = await caller('mixed').getActivityOfferPlacements({ device_platform: 'web' });
+    expect(list.data.completed.some((entry) => entry.id === created.data.id)).toBe(true);
+    expect(list.data.pending.some((entry) => entry.id === created.data.id)).toBe(false);
+  });
+
+  it('throws NOT_FOUND when the id does not exist', async () => {
+    await expect(
+      caller().updateActivityOfferPlacement({
+        device_platform: 'web',
+        id: 'does-not-exist',
+        patch: { title: 'nope' },
+      }),
+    ).rejects.toMatchObject({
+      code: 'NOT_FOUND',
+    } satisfies Pick<TRPCError, 'code'>);
+  });
+
+  it('leaves other fields untouched when patch is partial', async () => {
+    const created = await caller().createActivityOfferPlacement({
+      device_platform: 'web',
+      scenario: 'tracking',
+      bucket: 'pending',
+      title: 'Original',
+      partner_slug: 'demo',
+      payout: '5.00',
+      offer_status: 'new',
+    });
+
+    const updated = await caller().updateActivityOfferPlacement({
+      device_platform: 'web',
+      id: created.data.id,
+      patch: { title: 'Updated' },
+    });
+
+    expect(updated.data.title).toBe('Updated');
+    expect(updated.data.partner_slug).toBe('demo');
+    expect(updated.data.payout).toBe('5.00');
+    expect(updated.data.offer_status).toBe('new');
+  });
+});
+
+describe('deals.deleteActivityOfferPlacement', () => {
+  it('removes an entry from the store', async () => {
+    const created = await caller().createActivityOfferPlacement({
+      device_platform: 'web',
+      scenario: 'tracking',
+      bucket: 'pending',
+      title: 'To Delete',
+      partner_slug: 'demo',
+      payout: '1.00',
+    });
+
+    const result = await caller().deleteActivityOfferPlacement({
+      device_platform: 'web',
+      id: created.data.id,
+    });
+
+    expect(result.data).toEqual({ id: created.data.id, deleted: true });
+
+    const list = await caller('mixed').getActivityOfferPlacements({ device_platform: 'web' });
+    const allIds = [
+      ...list.data.pending,
+      ...list.data.in_progress,
+      ...list.data.completed,
+    ].map((entry) => entry.id);
+    expect(allIds).not.toContain(created.data.id);
+  });
+
+  it('throws NOT_FOUND when the id does not exist', async () => {
+    await expect(
+      caller().deleteActivityOfferPlacement({
+        device_platform: 'web',
+        id: 'does-not-exist',
+      }),
+    ).rejects.toMatchObject({
+      code: 'NOT_FOUND',
+    } satisfies Pick<TRPCError, 'code'>);
+  });
+
+  it('is idempotent in effect — second delete on the same id throws NOT_FOUND', async () => {
+    const created = await caller().createActivityOfferPlacement({
+      device_platform: 'web',
+      scenario: 'tracking',
+      bucket: 'pending',
+      title: 'Twice Delete',
+      partner_slug: 'demo',
+      payout: '1.00',
+    });
+
+    await caller().deleteActivityOfferPlacement({
+      device_platform: 'web',
+      id: created.data.id,
+    });
+
+    await expect(
+      caller().deleteActivityOfferPlacement({
+        device_platform: 'web',
+        id: created.data.id,
+      }),
+    ).rejects.toMatchObject({
+      code: 'NOT_FOUND',
+    } satisfies Pick<TRPCError, 'code'>);
+  });
+});
+
+describe('store reset between tests', () => {
+  it('does not leak state from previous tests', async () => {
+    const list = await caller('mixed').getActivityOfferPlacements({ device_platform: 'web' });
+    const allIds = [
+      ...list.data.pending,
+      ...list.data.in_progress,
+      ...list.data.completed,
+    ].map((entry) => entry.id);
+    expect(allIds.every((id) => !id.startsWith('temp-'))).toBe(true);
+  });
+});
