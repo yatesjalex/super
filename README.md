@@ -1,25 +1,54 @@
 # super
 
-Research and improvement proposals for Super.com — reverse-engineered from public HAR captures and the Full-Stack Engineer job description.
+Reward-clarity redesign for Super.com's `My Activity` page — implementation repo
+for the plan documented under `docs/investigations/`.
 
-## What this is
+## The demo
 
-This repo documents two things:
+A Next.js 15 App Router app that will host the four-status activity model
+(`Needs Attention → In Progress → Tracking → Rewarded`) at `/earn/activity`,
+built against a local tRPC mock of `deals.getActivityOfferPlacements`.
 
-1. **Architecture reverse-engineering** — a detailed map of Super.com's frontend and backend stack derived from HAR traffic captures, including the tRPC API surface, third-party integrations, auth model, and infra.
-2. **Product improvement investigations** — deep-dives into specific user-facing problems, each grounded in observed API behaviour and backed by a concrete implementation plan.
+This is **Slot 1** of the [12-hour execution plan](docs/investigations/my-activity-implementation-phases.md):
+scaffold only. Routes render placeholders. Backend, cards, page assembly,
+interactions, tests, and deploy land in Slots 2–8.
 
-The goal is to demonstrate familiarity with the actual production system — not the marketing site — before an engineering interview.
+## Quickstart
 
-## What you need to understand this repo
+```bash
+pnpm install
+pnpm dev
+```
 
-- **HAR files** (not checked in): three browser network captures — general browsing, Super+ signup flow, and a My Activity session. The architecture doc and investigations are derived from these.
-- **Basic tRPC knowledge**: Super's API layer is tRPC over HTTP, not REST or GraphQL. The investigations reference procedure names directly (e.g. `deals.getActivityOfferPlacements`).
-- **React + MUI familiarity**: the proposed implementation plans target Super's React SPA with Material-UI, so component names and patterns reflect that stack.
+Then open:
+
+- http://localhost:3000 — landing page with link into the demo
+- http://localhost:3000/earn/activity — My Activity (placeholder in Slot 1)
+
+## Stack
+
+| Layer | Choice |
+|---|---|
+| Framework | Next.js 15 App Router + TypeScript |
+| UI kit | MUI v6 + Emotion |
+| Font | Poppins via `next/font/google` |
+| API (from Slot 2) | tRPC v11 + `@tanstack/react-query` v5 |
+| Validation | Zod |
+
+The stack is locked to match the real Super traffic surface documented in
+[docs/super-architecture.md](docs/super-architecture.md) — tRPC over
+`/snapcommerce/api/trpc/*`, MUI + Poppins, custom JWT session. Next.js is
+used instead of the real webpack SPA shell for speed.
 
 ## Docs
 
 | Document | What it covers |
 |---|---|
-| [docs/super-architecture.md](docs/super-architecture.md) | Full stack map: CDN/edge, frontend, tRPC API surface, data plane, third-party integrations, auth, Super+ signup flow, observability, and interview talking points |
-| [docs/investigations/my-activity-page-progress-improvement-plan.md](docs/investigations/my-activity-page-progress-improvement-plan.md) | Problem statement, HAR findings, proposed four-status UX model, card anatomy, freshness strategy, and phased implementation plan for the My Activity rewards page |
+| [docs/super-architecture.md](docs/super-architecture.md) | Reverse-engineered stack map: edge, frontend, tRPC API surface, data plane, third-party integrations, auth, observability |
+| [docs/investigations/my-activity-page-progress-improvement-plan.md](docs/investigations/my-activity-page-progress-improvement-plan.md) | Problem statement, HAR findings, proposed four-status UX model, card anatomy, freshness strategy |
+| [docs/investigations/my-activity-implementation-phases.md](docs/investigations/my-activity-implementation-phases.md) | 12-hour execution plan — eight slots, cuts from the full plan, off-ramps, and an additive-scope table |
+
+## Requirements
+
+- Node 20+
+- pnpm 10+
