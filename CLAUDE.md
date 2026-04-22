@@ -10,7 +10,8 @@ This is a **from-scratch demo** of a proposed improvement to the **My Activity**
 
 - **Not inside Super's private codebase.** We do not have their source.
 - **Architecture, naming, and API shape are mirrored** from publicly-observable HAR traffic and the reverse-engineered architecture doc.
-- **Scope is narrow** — one page, one feature. See §5 for hard boundaries.
+- **Scope is narrow** — one page, one feature. See §5 for current scope.
+- **Status:** v1 is shipped (Slots 1–8 of the implementation plan complete, deployed to Vercel). Current focus is design polish + additive scope (§8 of [implementation-phases.md](docs/investigations/my-activity-implementation-phases.md)). SSE is now an allowed v2+ enhancement — see §4.5.
 
 ---
 
@@ -82,55 +83,58 @@ User-facing statuses are exactly: **`tracking`, `in_progress`, `rewarded`, `need
 
 `user_offer_activity.status` was observed with only `RETRY` and `IN_PROGRESS`. The real production enum is larger. `deriveActivityStatus()` must treat unknown values as pass-through and fall back to bucket + recency. No exceptions on unrecognized strings.
 
-### 4.5 Client-computed freshness, not fake realtime
+### 4.5 Freshness model: client-computed in v1, SSE-allowed in v2+
 
-- No WebSocket, SSE, long-poll, or push channel. The HAR shows none of these exist.
+**v1 (shipped):** No push channel — the HAR shows none on the real backend.
 - "Last updated" is derived from React Query's `dataUpdatedAt`, formatted via `Intl.RelativeTimeFormat`.
 - Manual refresh = `queryClient.invalidateQueries([...])` with a 10s client-side throttle.
-- Do not claim "live" or "realtime" in any copy.
+- v1 copy avoids the words "live" or "realtime".
+
+**v2+ (SSE):** Server-Sent Events is welcome — the v3 path from the investigation plan. When you add it: update this section with the new contract (signal-only vs payload-carrying, reconnection, scripted fake backend), be explicit about what's "live" vs mocked, and decide whether the manual refresh button stays or becomes a connection-status indicator. WebSockets and long-polling stay out — SSE is the right primitive (one-way, HTTP, clean on Vercel Functions).
 
 ---
 
-## 5. Scope boundaries (hard)
+## 5. Scope boundaries
+
+v1 boundaries were hard. v2 boundaries are softer — additive scope from [implementation-phases.md §8](docs/investigations/my-activity-implementation-phases.md) is now the working backlog, and SSE is allowed (§4.5).
 
 ### In scope
-- The `/earn/activity` page
-- The `deals.getActivityOfferPlacements` tRPC procedure (mocked from fixtures)
-- Four card variants + section ordering + page header
-- Manual refresh + freshness cue
-- Ada support mock (clearly labelled as a demo stub)
-- `Try again` link that re-opens `redirect_url`
-- Analytics stub with event names matching the investigation plan §17
+- **v1 (shipped):** `/earn/activity` page, `deals.getActivityOfferPlacements` tRPC procedure (mocked), four card variants + section ordering + page header, manual refresh + freshness cue, Ada support mock (labelled demo stub), `Try again` link, analytics stub matching investigation plan §17.
+- **v2 (current):** anything in the additive scope table (priority order), SSE for live updates (§4.5), design polish to match and exceed Super.com's surface.
 
-### Out of scope — do not touch
-- The **side drawer / offer detail view** (`/earn/offer/:id`). Not part of this demo.
-- Any other tRPC procedure from the HAR (`rewardsArbiter.*`, `credits.*`, `subscriptions.*`, `user.*`, etc.). Don't "incidentally" wire them up.
-- A `deals.refreshActivityOfferPlacement(offerId)` server-side re-verify mutation. (It's in the additive scope table — defer unless explicitly scoped in.)
+### Still out of scope
+- The **side drawer / offer detail view** (`/earn/offer/:id`). Different page, different scope.
+- Other tRPC procedures from the HAR (`rewardsArbiter.*`, `credits.*`, `subscriptions.*`, `user.*`, etc.) unless one becomes the next feature. Don't "incidentally" wire them up.
 - Real Ada chatbot integration. The mock dialog is the demo.
-- Push notifications, websockets, SSE.
-- Modifying the partner shelf ("Started a partner offer?") beyond static placeholder.
+- Mobile push notifications and WebSockets (SSE is the right primitive — see §4.5).
 - Broader Earn redesign, top navigation, anything outside `/earn/activity`.
 
 When tempted to add something out of scope: note it as a follow-up, don't build it.
 
 ---
 
-## 6. Execution mode — 12-hour sprint
+## 6. Execution philosophy
 
-This repo is being built in a time-boxed sprint. The two things that kill solo 12h sprints:
+v1 was a 12-hour sprint with hard off-ramps; that's shipped. v2 is the polish + additive phase — different rules apply.
 
-1. **Backend yak-shaving.** The Zod schema mirrors the HAR verbatim. Do not debate snake_case vs camelCase, validation message phrasing, or router composition. The HAR is the spec.
-2. **Design perfectionism.** Pick the four status colors in the first 10 minutes of card work and never revisit. First reasonable hex wins.
+### v1 lessons worth keeping
 
-### Anti-patterns to refuse
-- **Abstractions "in case we need them later."** Three similar cards is better than a premature `<VariantFactory />`. Inline the variant switch.
-- **Fixing things the HAR revealed that aren't in scope.** E.g., `rewardsArbiter.getUserCampaigns` returns all-null — note it, ignore it.
-- **Boilerplate docstrings or WHAT-comments.** Comments explain WHY when it's non-obvious. Don't paraphrase function names.
-- **Error handling on paths that can't fail.** Trust the Zod schema boundary; don't re-validate downstream.
-- **Adding props "for flexibility."** Each variant has the props it has. Don't parameterize colors, copy, or spacing for hypothetical reuse.
+- **Don't yak-shave the backend.** The Zod schema mirrors the HAR verbatim. Don't debate snake_case vs camelCase, validation phrasing, or router composition. The HAR is the spec.
+- **Don't fix HAR-revealed quirks that aren't the next feature.** E.g., `rewardsArbiter.getUserCampaigns` returns all-null — note it, ignore it, unless that procedure is what you're building.
+- **Boilerplate docstrings and WHAT-comments stay out.** Comments explain WHY when it's non-obvious.
+- **Error handling on paths that can't fail stays out.** Trust the Zod schema boundary; don't re-validate downstream.
 
-### Hard off-ramps (apply in order when the clock bites)
-See [implementation-phases.md §5](docs/investigations/my-activity-implementation-phases.md). In short: drop Rewarded variant → skip Playwright → skip Ada mock → drop partner shelf → ship what works.
+### v2 (current) — design polish + additive scope
+
+- **Design ambition is encouraged.** Match Super's actual visual surface (HAR, live screenshots) as the floor, then improve past it. Iterate on color, spacing, typography, motion — don't lock in your first call.
+- **Abstractions are OK when they have real consumers.** Design tokens (#11), slot-based card shells, etc. are fine — provided each abstraction serves at least two real callers, not a hypothetical third.
+- **Additive scope is the working backlog.** Take items in priority order from [implementation-phases.md §8](docs/investigations/my-activity-implementation-phases.md).
+- **Off-ramps no longer apply.** The §5 hard off-ramps from the implementation plan were sprint-only.
+
+### Still anti-patterns
+- Adding props "for flexibility" with no consumer that needs them.
+- Tests that lock in implementation details rather than user-visible behavior.
+- Renaming or restructuring tRPC field names away from the HAR (snake_case stays).
 
 ---
 
@@ -226,10 +230,10 @@ If any of these don't exist yet, it means you're before that slot — follow the
 ## 9. When in doubt
 
 - **Contract question (fields, shape, enum values):** check [`my-activity-page-progress-improvement-plan.md` §4.2](docs/investigations/my-activity-page-progress-improvement-plan.md) — the HAR evidence is there.
-- **"Should I build X?":** if it's not explicitly listed in §5 as in scope, default to no. Note as follow-up.
-- **Design question:** pick the first reasonable option. Color, spacing, copy — first call is usually fine. Don't block on aesthetics.
+- **"Should I build X?":** if it's in §5 in-scope or the additive scope table, yes. If not, default to no and note as a follow-up.
+- **Design question:** v1 was first-reasonable-wins under sprint pressure. v2 is design polish — reference Super's actual surface (HAR, live screenshots, brand) and iterate past the current baseline. Don't lock in your first hex.
 - **Stack deviation tempting:** don't. Use what §3 says. If you genuinely think the stack is wrong for a specific task, ask the user before proposing an alternative.
-- **Scope creep sneaking in:** stop. Re-read §5.
+- **Scope creep sneaking in:** check the additive scope table first — it might already be on the backlog. If not, re-read §5.
 - **Tests failing and you're tempted to delete them:** don't. Tests catch real things. Fix the code or flag the test as intentionally skipped with a reason.
 
 ---
