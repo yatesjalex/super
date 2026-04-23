@@ -174,6 +174,43 @@ describe('translatePartnerWebhook', () => {
         expect(change.reason).toBe('attribution_failed');
       }
     });
+
+    it('moves the offer back to the pending bucket when firing from in_progress', () => {
+      const snapshot = makeSnapshot({
+        _bucket: 'in_progress',
+        user_offer_activity: { status: 'IN_PROGRESS' },
+      });
+      const { effects } = translatePartnerWebhook(
+        {
+          partner_slug: 'adjoe',
+          event_name: 'attribution_failed',
+          offer_id: 'offer-abc',
+          idempotency_key: 'k1',
+        },
+        { snapshot },
+      );
+      const update = effects.find((e) => e.kind === 'offer_updated');
+      if (update?.kind === 'offer_updated') {
+        expect(update.patch._bucket).toBe('pending');
+      }
+    });
+
+    it('does not re-patch _bucket when already pending', () => {
+      const snapshot = makeSnapshot({ _bucket: 'pending' });
+      const { effects } = translatePartnerWebhook(
+        {
+          partner_slug: 'adjoe',
+          event_name: 'attribution_failed',
+          offer_id: 'offer-abc',
+          idempotency_key: 'k1',
+        },
+        { snapshot },
+      );
+      const update = effects.find((e) => e.kind === 'offer_updated');
+      if (update?.kind === 'offer_updated') {
+        expect(update.patch._bucket).toBeUndefined();
+      }
+    });
   });
 
   describe('reward_paid', () => {

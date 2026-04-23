@@ -83,12 +83,13 @@ export function translatePartnerWebhook(
       break;
     }
     case 'attribution_failed': {
-      effects.push({
-        kind: 'offer_updated',
-        actor,
-        offer_id: payload.offer_id,
-        patch: { user_offer_activity: { status: 'RETRY' } },
-      });
+      const patch: OfferPatch = {
+        user_offer_activity: { status: 'RETRY' },
+      };
+      if (snapshot._bucket !== 'pending') {
+        patch._bucket = 'pending';
+      }
+      effects.push({ kind: 'offer_updated', actor, offer_id: payload.offer_id, patch });
       effects.push({
         kind: 'activity_status_changed',
         actor,
