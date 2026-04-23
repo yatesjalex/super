@@ -13,6 +13,7 @@ import {
   releaseLock,
   tryAcquire,
 } from './leaderElection';
+import { getOptimisticStore } from './optimisticStore';
 
 const BROADCAST_CHANNEL = 'super-activity-sse';
 const BACKOFF_MS = [1_000, 2_000, 5_000, 10_000, 10_000];
@@ -88,6 +89,7 @@ export function useActivitySubscription(): ActivitySubscriptionState {
         if (!current) return current;
         return applyEvent(current, event);
       });
+      getOptimisticStore().resolveEvent(event);
       saveLastEventId(event.seq);
     },
     [queryClient],

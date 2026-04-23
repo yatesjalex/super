@@ -16,6 +16,7 @@ import {
 } from '@/features/earn/activity/components/AdaSupportMock';
 import { ChipTabs } from '@/features/earn/activity/components/ChipTabs';
 import { ComingSoonModal } from '@/features/earn/activity/components/ComingSoonModal';
+import { ConflictToast } from '@/features/earn/activity/components/ConflictToast';
 import { InvestigationDrawer } from '@/features/earn/activity/components/InvestigationDrawer';
 import { MyActivityPageHeader } from '@/features/earn/activity/components/MyActivityPageHeader';
 import { NeedsAttentionStrip } from '@/features/earn/activity/components/NeedsAttentionStrip';
@@ -26,6 +27,7 @@ import type { ActivityStatus } from '@/features/earn/activity/lib/deriveActivity
 import { deriveActivityTotals } from '@/features/earn/activity/lib/deriveActivityTotals';
 import type { ActivityOffer } from '@/features/earn/activity/lib/types';
 import { track } from '@/lib/analytics';
+import { getOptimisticStore } from '@/lib/realtime/optimisticStore';
 import { useActivitySubscription } from '@/lib/realtime/useActivitySubscription';
 import { trpc } from '@/lib/trpc';
 
@@ -94,6 +96,14 @@ export default function MyActivityPage() {
     [needsAttention, inProgress, tracking, rewarded],
   );
 
+  const offerLookup = useMemo(() => {
+    const map = new Map<string, { title: string }>();
+    for (const positioned of allOffers) {
+      map.set(positioned.offer.id, { title: positioned.offer.title });
+    }
+    return map;
+  }, [allOffers]);
+
   const [adaPayload, setAdaPayload] = useState<AdaSupportPayload | null>(null);
   const [tab, setTab] = useState<'for_you' | 'activity' | 'offers'>('activity');
   const [comingSoonFeature, setComingSoonFeature] = useState<string | null>(null);
@@ -140,6 +150,18 @@ export default function MyActivityPage() {
     refresh();
   }, [refresh]);
 
+  useEffect(() => {
+    if (!adminMode) return;
+    if (typeof window === 'undefined') return;
+    const bridge = window as typeof window & {
+      __superOptimistic?: typeof getOptimisticStore;
+    };
+    bridge.__superOptimistic = getOptimisticStore;
+    return () => {
+      delete bridge.__superOptimistic;
+    };
+  }, [adminMode]);
+
   const handleSupportClick = useCallback(
     (offer: ActivityOffer, derivedStatus: ActivityStatus) => {
       track('my_activity_support_clicked', {
@@ -174,12 +196,22 @@ export default function MyActivityPage() {
         offer_id: offer.id,
         action,
       });
-      simulatePartnerWebhook.mutate({
-        partner_slug: offer.partner_slug,
-        event_name: 'attribution_verified',
-        offer_id: offer.id,
-        idempotency_key: `investigation-${offer.id}-${Date.now()}`,
-      });
+      const fire = () => {
+        simulatePartnerWebhook.mutate({
+          partner_slug: offer.partner_slug,
+          event_name: 'attribution_verified',
+          offer_id: offer.id,
+          idempotency_key: `investigation-${offer.id}-${Date.now()}`,
+        });
+      };
+      getOptimisticStore().add(
+        {
+          offer_id: offer.id,
+          patch: { user_offer_activity_status: 'IN_PROGRESS' },
+        },
+        { onRetry: fire },
+      );
+      fire();
       setInvestigationOffer(null);
     },
     [simulatePartnerWebhook],
@@ -354,6 +386,8 @@ export default function MyActivityPage() {
           onClose={handleInvestigationClose}
           onRecommendedAction={handleInvestigationRecommendedAction}
         />
+
+        <ConflictToast offerLookup={offerLookup} />
       </Box>
 
       {adminMode && <PartnerSimulator offers={allOffers} />}
