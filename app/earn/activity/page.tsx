@@ -25,6 +25,7 @@ import { useRefreshActivity } from '@/features/earn/activity/hooks/useRefreshAct
 import type { ActivityStatus } from '@/features/earn/activity/lib/deriveActivityStatus';
 import { deriveActivityTotals } from '@/features/earn/activity/lib/deriveActivityTotals';
 import type { ActivityOffer } from '@/features/earn/activity/lib/types';
+import { LiveOpsConsole } from '@/features/ops/LiveOpsConsole';
 import { track } from '@/lib/analytics';
 import { useActivitySubscription } from '@/lib/realtime/useActivitySubscription';
 import { trpc } from '@/lib/trpc';
@@ -357,6 +358,8 @@ export default function MyActivityPage() {
       </Box>
 
       {adminMode && <PartnerSimulator offers={allOffers} />}
+
+      <LiveOpsConsole subscription={subscription} />
     </Box>
   );
 }
