@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo } from 'react';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import CircularProgress from '@mui/material/CircularProgress';
@@ -17,6 +17,18 @@ import { OfferTile } from './OfferTile';
 import { StatusPill } from './StatusPill';
 
 const DRAWER_WIDTH = 520;
+
+// Human-readable labels for each tool the agent can call. Keyed by the tool
+// name defined in src/server/ai/tools.ts. Keep in sync.
+const TOOL_LABELS: Record<string, string> = {
+  queryOfferEvents: 'Reading the event log',
+  queryPartnerStatus: 'Checking partner attribution',
+  queryUserOfferHistory: 'Reviewing your history with this partner',
+};
+
+function labelForTool(name: string): string {
+  return TOOL_LABELS[name] ?? name;
+}
 
 type Props = {
   offer: ActivityOffer | null;
@@ -52,7 +64,6 @@ export function InvestigationDrawer({
 
   const cached = cachedQuery.data?.cached ?? null;
   const status = cached ? 'done' : investigation.status;
-  const thinking = cached ? '' : investigation.thinking;
   const answer = cached ? cached.summary : investigation.answer;
   const recommendation = cached ? cached.recommendation : investigation.recommendation;
   const toolCalls: InvestigationToolCallDisplay[] = cached
@@ -66,7 +77,7 @@ export function InvestigationDrawer({
     : investigation.toolCalls;
   const demoMode = cachedQuery.data?.demo_mode === true || investigation.mode === 'demo';
 
-  const [reasoningOpen, setReasoningOpen] = useState(true);
+  const displayAnswer = useMemo(() => stripRecommendedSection(answer), [answer]);
 
   const handleRecommendedClick = useCallback(() => {
     if (!offer || !recommendation) return;
@@ -74,10 +85,6 @@ export function InvestigationDrawer({
       onRecommendedAction?.(offer, 'recheck_attribution');
     }
   }, [offer, recommendation, onRecommendedAction]);
-
-  const toggleReasoning = useCallback(() => setReasoningOpen((v) => !v), []);
-
-  const thinkingBlocks = useMemo(() => thinking.split(/\n{2,}/).filter(Boolean), [thinking]);
 
   return (
     <Drawer
@@ -124,7 +131,7 @@ export function InvestigationDrawer({
                   display: 'block',
                 }}
               >
-                Investigation
+                Why is this stuck?
               </Typography>
               <Typography
                 sx={{
@@ -149,7 +156,7 @@ export function InvestigationDrawer({
               flex: 1,
               overflowY: 'auto',
               px: 3,
-              py: 2,
+              py: 2.5,
               display: 'flex',
               flexDirection: 'column',
               gap: 2.5,
@@ -159,32 +166,14 @@ export function InvestigationDrawer({
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
                 <CircularProgress size={14} />
                 <Typography variant="body2" color="text.secondary">
-                  Loading prior investigation…
+                  Loading…
                 </Typography>
               </Box>
             )}
 
-            {demoMode && (
-              <Typography
-                variant="caption"
-                sx={{
-                  color: 'text.secondary',
-                  fontStyle: 'italic',
-                }}
-              >
-                Running in demo mode — real investigations require ANTHROPIC_API_KEY.
-              </Typography>
-            )}
+            <ProgressTicker status={status} toolCalls={toolCalls} />
 
-            <ReasoningPanel
-              open={reasoningOpen}
-              onToggle={toggleReasoning}
-              status={status}
-              thinkingBlocks={thinkingBlocks}
-              toolCalls={toolCalls}
-            />
-
-            <AnswerPanel status={status} answer={answer} />
+            <AnswerPanel status={status} answer={displayAnswer} />
 
             {status === 'error' && (
               <Typography variant="body2" sx={{ color: 'error.main' }}>
@@ -230,27 +219,54 @@ export function InvestigationDrawer({
               )}
             </Box>
           )}
+
+          {demoMode && (
+            <Box
+              sx={{
+                px: 3,
+                py: 1,
+                borderTop: `1px solid ${theme.palette.divider}`,
+                backgroundColor: theme.palette.surface.muted,
+              }}
+            >
+              <Typography
+                variant="caption"
+                sx={{ color: 'text.secondary', fontStyle: 'italic' }}
+              >
+                Demo mode — set <code>ANTHROPIC_API_KEY</code> to run real investigations.
+              </Typography>
+            </Box>
+          )}
         </Box>
       )}
     </Drawer>
   );
 }
 
-function ReasoningPanel({
-  open,
-  onToggle,
+// Friendly live-status list. Each step becomes a row with a spinner while
+// the tool is executing, then a check mark once the result arrives. Hides
+// the raw tool args / outputs / thinking tokens — users don't need to see
+// the agent's internals.
+function ProgressTicker({
   status,
-  thinkingBlocks,
   toolCalls,
 }: {
-  open: boolean;
-  onToggle: () => void;
   status: 'idle' | 'connecting' | 'streaming' | 'done' | 'error';
-  thinkingBlocks: string[];
   toolCalls: InvestigationToolCallDisplay[];
 }) {
   const theme = useTheme();
-  const streaming = status === 'streaming' || status === 'connecting';
+  const isWorking = status === 'connecting' || status === 'streaming';
+
+  if (status === 'idle' || (status === 'connecting' && toolCalls.length === 0)) {
+    return (
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+        <CircularProgress size={14} />
+        <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+          Investigating…
+        </Typography>
+      </Box>
+    );
+  }
 
   return (
     <Box
@@ -258,143 +274,64 @@ function ReasoningPanel({
         border: `1px solid ${theme.palette.divider}`,
         borderRadius: 2,
         backgroundColor: theme.palette.surface.muted,
-        overflow: 'hidden',
+        px: 2,
+        py: 1.5,
+        display: 'flex',
+        flexDirection: 'column',
+        gap: 1,
       }}
     >
-      <Box
-        component="button"
-        onClick={onToggle}
-        aria-expanded={open}
-        sx={{
-          appearance: 'none',
-          border: 0,
-          background: 'transparent',
-          width: '100%',
-          px: 2,
-          py: 1.5,
-          display: 'flex',
-          alignItems: 'center',
-          gap: 1,
-          cursor: 'pointer',
-          color: 'text.primary',
-          font: 'inherit',
-          textAlign: 'left',
-        }}
-      >
-        <Typography
-          variant="overline"
-          sx={{ fontSize: 11, fontWeight: 700, letterSpacing: '0.08em' }}
-        >
-          Reasoning
-        </Typography>
-        <Typography variant="caption" sx={{ color: 'text.secondary' }}>
-          {toolCalls.length} tool call{toolCalls.length === 1 ? '' : 's'}
-          {streaming ? ' · streaming…' : ''}
-        </Typography>
-        <Box sx={{ ml: 'auto' }}>
-          <ChevronGlyph direction={open ? 'up' : 'down'} />
-        </Box>
-      </Box>
       <AnimatePresence initial={false}>
-        {open && (
+        {toolCalls.map((call) => (
           <motion.div
-            initial={{ opacity: 0, height: 0 }}
-            animate={{ opacity: 1, height: 'auto' }}
-            exit={{ opacity: 0, height: 0 }}
+            key={call.id}
+            layout
+            initial={{ opacity: 0, x: -6 }}
+            animate={{ opacity: 1, x: 0 }}
             transition={{ duration: 0.18, ease: 'easeOut' }}
           >
-            <Box
-              sx={{
-                px: 2,
-                pb: 2,
-                display: 'flex',
-                flexDirection: 'column',
-                gap: 1.25,
-                fontFamily:
-                  'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace',
-                fontSize: 12,
-              }}
-            >
-              {thinkingBlocks.map((block, idx) => (
-                <Box
-                  key={`thinking-${idx}`}
-                  sx={{ color: 'text.secondary', fontStyle: 'italic', lineHeight: 1.55 }}
-                >
-                  {block}
-                </Box>
-              ))}
-              <AnimatePresence initial={false}>
-                {toolCalls.map((call) => (
-                  <motion.div
-                    key={call.id}
-                    layout
-                    initial={{ opacity: 0, y: -4 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.18, ease: 'easeOut' }}
-                  >
-                    <ToolCallCard call={call} />
-                  </motion.div>
-                ))}
-              </AnimatePresence>
-              {thinkingBlocks.length === 0 && toolCalls.length === 0 && streaming && (
-                <Typography variant="caption" sx={{ color: 'text.secondary' }}>
-                  Waiting for the agent to start…
-                </Typography>
-              )}
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25 }}>
+              <StepIcon done={!call.pending} />
+              <Typography variant="body2" sx={{ color: 'text.primary' }}>
+                {labelForTool(call.name)}
+              </Typography>
             </Box>
           </motion.div>
-        )}
+        ))}
       </AnimatePresence>
+      {isWorking && (
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25 }}>
+          <CircularProgress size={14} />
+          <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+            Preparing recommendation…
+          </Typography>
+        </Box>
+      )}
     </Box>
   );
 }
 
-function ToolCallCard({ call }: { call: InvestigationToolCallDisplay }) {
+function StepIcon({ done }: { done: boolean }) {
   const theme = useTheme();
-  const inputSerialized = Object.entries(call.input)
-    .map(([k, v]) => `${k}=${JSON.stringify(v)}`)
-    .join(', ');
-  const outputSerialized = call.pending
-    ? '⏳ executing…'
-    : formatOutput(call.output);
-
+  if (!done) {
+    return <CircularProgress size={14} />;
+  }
   return (
     <Box
+      component="svg"
+      aria-hidden
+      viewBox="0 0 24 24"
       sx={{
-        borderRadius: 1.5,
-        border: `1px solid ${theme.palette.divider}`,
-        backgroundColor: 'background.paper',
-        p: 1.25,
-        display: 'flex',
-        flexDirection: 'column',
-        gap: 0.75,
+        width: 16,
+        height: 16,
+        fill: 'none',
+        stroke: theme.palette.success?.main ?? '#2e7d32',
+        strokeWidth: 2.5,
+        strokeLinecap: 'round',
+        strokeLinejoin: 'round',
       }}
     >
-      <Typography
-        component="code"
-        sx={{
-          fontSize: 12,
-          fontWeight: 600,
-          color: 'text.primary',
-          wordBreak: 'break-all',
-        }}
-      >
-        {call.name}({inputSerialized})
-      </Typography>
-      <Box
-        component="pre"
-        aria-label={`${call.name} output`}
-        sx={{
-          m: 0,
-          fontSize: 11,
-          color: 'text.secondary',
-          lineHeight: 1.55,
-          whiteSpace: 'pre-wrap',
-          wordBreak: 'break-word',
-        }}
-      >
-        {outputSerialized}
-      </Box>
+      <polyline points="20 6 9 17 4 12" />
     </Box>
   );
 }
@@ -406,15 +343,8 @@ function AnswerPanel({
   status: 'idle' | 'connecting' | 'streaming' | 'done' | 'error';
   answer: string;
 }) {
-  if (status === 'idle' || status === 'connecting') {
-    return (
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-        <CircularProgress size={14} />
-        <Typography variant="body2" color="text.secondary">
-          Investigating…
-        </Typography>
-      </Box>
-    );
+  if (status === 'idle' || status === 'connecting' || status === 'error') {
+    return null;
   }
   if (!answer) {
     return null;
@@ -427,7 +357,7 @@ function AnswerPanel({
         lineHeight: 1.6,
         color: 'text.primary',
         '& p': { m: 0, mb: 1.25 },
-        '& h2': { fontSize: 13, fontWeight: 700, letterSpacing: '0.04em', textTransform: 'uppercase', color: 'text.secondary', mt: 2, mb: 0.5 },
+        '& p:last-child': { mb: 0 },
         '& code': { fontFamily: 'ui-monospace, Menlo, monospace', fontSize: 12 },
       }}
     >
@@ -436,9 +366,17 @@ function AnswerPanel({
   );
 }
 
-// Tiny markdown renderer — supports the subset we need for the answer:
-// paragraphs, `inline code`, **bold**, and `##` headings. Not a full parser;
-// just enough for the tone the system prompt produces.
+// Strip the "## Recommended next step" trailing section from the answer
+// markdown — the footer already surfaces that recommendation as a labeled
+// button, so keeping it in the body duplicates content.
+function stripRecommendedSection(text: string): string {
+  const idx = text.toLowerCase().indexOf('## recommended next step');
+  return idx >= 0 ? text.slice(0, idx).trim() : text.trim();
+}
+
+// Minimal markdown renderer — paragraphs, inline code, and **bold**. We no
+// longer render headings inline because the only heading the agent emits is
+// "## Recommended next step", which gets stripped above.
 function renderMarkdown(text: string): React.ReactNode {
   const lines = text.split('\n');
   const nodes: React.ReactNode[] = [];
@@ -454,11 +392,6 @@ function renderMarkdown(text: string): React.ReactNode {
   };
 
   for (const line of lines) {
-    if (line.startsWith('## ')) {
-      flushParagraph();
-      nodes.push(<h2 key={`h-${nodes.length}`}>{line.slice(3).trim()}</h2>);
-      continue;
-    }
     if (line.trim() === '') {
       flushParagraph();
       continue;
@@ -496,14 +429,6 @@ function renderInline(text: string): React.ReactNode {
   return parts;
 }
 
-function formatOutput(value: unknown): string {
-  try {
-    return JSON.stringify(value, null, 2);
-  } catch {
-    return String(value);
-  }
-}
-
 function CloseGlyph() {
   return (
     <Box
@@ -522,28 +447,6 @@ function CloseGlyph() {
     >
       <line x1="18" y1="6" x2="6" y2="18" />
       <line x1="6" y1="6" x2="18" y2="18" />
-    </Box>
-  );
-}
-
-function ChevronGlyph({ direction }: { direction: 'up' | 'down' }) {
-  const points = direction === 'up' ? '18 15 12 9 6 15' : '6 9 12 15 18 9';
-  return (
-    <Box
-      component="svg"
-      aria-hidden
-      viewBox="0 0 24 24"
-      sx={{
-        width: 14,
-        height: 14,
-        fill: 'none',
-        stroke: 'currentColor',
-        strokeWidth: 2,
-        strokeLinecap: 'round',
-        strokeLinejoin: 'round',
-      }}
-    >
-      <polyline points={points} />
     </Box>
   );
 }
