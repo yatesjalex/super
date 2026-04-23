@@ -44,12 +44,11 @@ async function firstTrackingOfferId(): Promise<string> {
 }
 
 describe('streamInvestigation (demo mode)', () => {
-  it('emits thinking, tool_use, tool_result, text, and done events in order', async () => {
+  it('emits tool_use, tool_result, text, and done events in order', async () => {
     const offerId = await firstNeedsAttentionOfferId();
     const events = await collect(offerId);
 
     const kinds = events.map((e) => e.kind);
-    expect(kinds).toContain('thinking_delta');
     expect(kinds).toContain('tool_use');
     expect(kinds).toContain('tool_result');
     expect(kinds).toContain('text_delta');
@@ -99,12 +98,23 @@ describe('streamInvestigation (demo mode)', () => {
     expect(toolUses).toBe(firstDone?.kind === 'done' ? firstDone.tool_calls.length : 0);
   });
 
-  it('for a tracking offer (no known issues), the answer omits the lag issue id', async () => {
+  it('for a tracking offer (no known issues), the answer omits the lag issue id and recommends contact_support', async () => {
     const offerId = await firstTrackingOfferId();
     const events = await collect(offerId);
     const done = events.at(-1);
     if (done?.kind === 'done') {
       expect(done.summary.toLowerCase()).not.toContain('ios_attribution_lag_24h');
+      expect(done.recommendation?.action).toBe('contact_support');
+    }
+  });
+
+  it('produces a short answer (at most 3 sentences)', async () => {
+    const offerId = await firstNeedsAttentionOfferId();
+    const events = await collect(offerId);
+    const done = events.at(-1);
+    if (done?.kind === 'done') {
+      const sentenceCount = (done.summary.match(/[.!?](\s|$)/g) ?? []).length;
+      expect(sentenceCount).toBeLessThanOrEqual(3);
     }
   });
 
