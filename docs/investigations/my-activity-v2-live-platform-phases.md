@@ -49,7 +49,7 @@ Additions to the v1 stack in [CLAUDE.md §3](../../CLAUDE.md). Everything else s
 | Pub/sub (server) | In-process `EventTarget` or `mitt`-style emitter | Lives next to the in-memory store. No external broker. Mirrors the demo's intentional single-process boundary. |
 | Tab coordination (client) | `BroadcastChannel` | Multi-tab sync from a single SSE connection. One tab is the leader, others subscribe. |
 | LLM | **`@anthropic-ai/sdk`** with prompt caching + extended thinking + tool use + streaming | The Investigation Agent is the centerpiece. Anthropic SDK is production-grade, supports every primitive I want to demo. |
-| Model | `claude-opus-4-7` (streaming + extended thinking) | Latest and most capable; reasoning visibly streams in the drawer. If quota is thin, fall back to `claude-sonnet-4-6`. |
+| Model | `claude-sonnet-4-6` (streaming + extended thinking) | Supports extended thinking and streaming; ~5x cheaper than Opus 4.7, sufficient for this use case. Upgrade to `claude-opus-4-7` locally for maximum reasoning quality — both work identically in the UI. |
 | Motion | **Framer Motion** (`motion` v11) | Variants on state change sell "this just happened" in ≤300ms. Nothing else in the repo needs this. |
 | Metrics | **`web-vitals`** (v4) + an in-memory latency histogram | Client-side LCP/INP/CLS piped to the console panel; server-side timing via `performance.now()` around every procedure. No vendor beacon — honest and self-contained. |
 | CI | **GitHub Actions**: `typecheck → test → build → playwright` | Gate every PR. Green CI badge is part of the demo. |
@@ -223,7 +223,7 @@ Stretch:             P8 → P9 → P10                 (+≈3h if pace holds)
 
 **Why it's fifth.** This is the centerpiece. Everything before this phase exists so this phase has something real to investigate. Every rewards/fintech platform is going to build this in the next 18 months; ship it in 180 minutes.
 
-**Goal.** Clicking **"Why is this stuck?"** on a Needs Attention card opens a drawer. An agent powered by `claude-opus-4-7` streams its reasoning (extended thinking), calls tools to query the event log, the partner attribution status, and a user history, and produces a human-readable explanation plus a recommended next step. The final answer is stored against the offer's event log as an `investigation_completed` event, so the drawer is re-openable without re-running the model.
+**Goal.** Clicking **"Why is this stuck?"** on a Needs Attention card opens a drawer. An agent powered by `claude-sonnet-4-6` streams its reasoning (extended thinking), calls tools to query the event log, the partner attribution status, and a user history, and produces a human-readable explanation plus a recommended next step. The final answer is stored against the offer's event log as an `investigation_completed` event, so the drawer is re-openable without re-running the model.
 
 **Deliverables:**
 
@@ -458,7 +458,7 @@ Seven minutes, one take. Every beat here is an acceptance criterion from the pha
 **1:45 — Open a second tab with the same URL.** "Both tabs are looking at the same log. Only one of them is holding the SSE connection."
 
 **2:15 — Click 'Why is this stuck?' on the seeded offer.**
-- Drawer opens. "This is powered by `claude-opus-4-7` with extended thinking, tool use, and streaming."
+- Drawer opens. "This is powered by `claude-sonnet-4-6` with extended thinking, tool use, and streaming."
 - Thinking streams. "You're watching the model reason — that's `thinking` blocks."
 - `queryOfferEvents` tool call appears. "It's querying our event log. Same procedure you'd call from a production service."
 - `queryPartnerStatus` returns the iOS-lag issue. "The partner status check surfaces a known issue."
