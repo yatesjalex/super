@@ -28,7 +28,12 @@ export function ProgressRing({
     const target = Math.max(0, Math.min(100, percent));
 
     const tick = (now: number) => {
-      const t = Math.min(1, (now - start) / duration);
+      // Clamp both ends: jsdom's requestAnimationFrame timestamp and the
+      // `performance.now()` captured above can come from slightly different
+      // clock origins, so the first frame can land with `now < start` under
+      // CI jitter. Without the lower clamp, cubic easing on a negative `t`
+      // renders wildly negative percentages before the animation settles.
+      const t = Math.max(0, Math.min(1, (now - start) / duration));
       const eased = 1 - Math.pow(1 - t, 3);
       setAnimated(target * eased);
       if (t < 1) {

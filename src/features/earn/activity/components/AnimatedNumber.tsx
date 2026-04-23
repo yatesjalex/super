@@ -28,7 +28,12 @@ export function AnimatedNumber({
     const target = Number.isFinite(value) ? value : 0;
 
     const tick = (now: number) => {
-      const t = Math.min(1, (now - start) / duration);
+      // Clamp both ends: the RAF timestamp and `performance.now()` above may
+      // come from slightly different clock origins in jsdom, so the first
+      // frame can land with `now < start` under CI jitter. Without the lower
+      // clamp, cubic easing on a negative `t` briefly renders huge negative
+      // numbers before the animation settles.
+      const t = Math.max(0, Math.min(1, (now - start) / duration));
       const eased = 1 - Math.pow(1 - t, 3);
       setDisplay(target * eased);
       if (t < 1) {
