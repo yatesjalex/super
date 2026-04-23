@@ -91,8 +91,10 @@ export function InvestigationDrawer({
       anchor="right"
       open={open}
       onClose={onClose}
-      aria-label="Investigation"
       PaperProps={{
+        role: 'dialog',
+        'aria-label': 'Investigation',
+        'aria-modal': true,
         sx: {
           width: { xs: '100%', sm: DRAWER_WIDTH },
           maxWidth: '100%',
