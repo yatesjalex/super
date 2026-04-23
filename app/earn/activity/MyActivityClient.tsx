@@ -45,6 +45,15 @@ const PartnerSimulator = dynamic(
     })),
   { ssr: false },
 );
+// Ops console is a debug surface; split it out of the initial bundle so it
+// doesn't block interactive on the main thread.
+const LiveOpsConsole = dynamic(
+  () =>
+    import('@/features/ops/LiveOpsConsole').then((m) => ({
+      default: m.LiveOpsConsole,
+    })),
+  { ssr: false },
+);
 import { MyActivityPageHeader } from '@/features/earn/activity/components/MyActivityPageHeader';
 import { NeedsAttentionStrip } from '@/features/earn/activity/components/NeedsAttentionStrip';
 import { PinkHero } from '@/features/earn/activity/components/PinkHero';
@@ -53,7 +62,6 @@ import { useRefreshActivity } from '@/features/earn/activity/hooks/useRefreshAct
 import type { ActivityStatus } from '@/features/earn/activity/lib/deriveActivityStatus';
 import { deriveActivityTotals } from '@/features/earn/activity/lib/deriveActivityTotals';
 import type { ActivityOffer } from '@/features/earn/activity/lib/types';
-import { LiveOpsConsole } from '@/features/ops/LiveOpsConsole';
 import { track } from '@/lib/analytics';
 import { getOptimisticStore } from '@/lib/realtime/optimisticStore';
 import { useActivitySubscription } from '@/lib/realtime/useActivitySubscription';
