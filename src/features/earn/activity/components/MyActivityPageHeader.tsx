@@ -13,6 +13,7 @@ type Props = {
   isRefreshing?: boolean;
   connectionStatus?: SubscriptionStatus;
   lastEventAt?: number | null;
+  eventsReceived?: number;
 };
 
 function RefreshGlyph({ spinning }: { spinning: boolean }) {
@@ -50,6 +51,7 @@ export function MyActivityPageHeader({
   isRefreshing = false,
   connectionStatus,
   lastEventAt = null,
+  eventsReceived = 0,
 }: Props) {
   return (
     <Box
@@ -68,7 +70,11 @@ export function MyActivityPageHeader({
             My Activity
           </Typography>
           {connectionStatus && (
-            <ConnectionPill status={connectionStatus} lastEventAt={lastEventAt} />
+            <ConnectionPill
+              status={connectionStatus}
+              lastEventAt={lastEventAt}
+              eventsReceived={eventsReceived}
+            />
           )}
         </Box>
         <Typography variant="body2" sx={{ color: 'text.secondary' }} aria-live="polite">

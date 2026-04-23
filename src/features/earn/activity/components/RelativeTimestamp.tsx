@@ -1,7 +1,8 @@
 'use client';
 
 import { useSyncExternalStore } from 'react';
-import Box from '@mui/material/Box';
+import { AnimatePresence, motion } from 'motion/react';
+import { TIMESTAMP_FADE_MS } from '@/lib/motion/constants';
 import { formatRelative } from '../lib/formatRelative';
 
 const TICK_MS = 30_000;
@@ -42,10 +43,26 @@ type Props = {
 export function RelativeTimestamp({ iso, prefix, className }: Props) {
   useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
   const label = formatRelative(iso);
+  const text = prefix ? `${prefix} ${label}` : label;
+  const fade = TIMESTAMP_FADE_MS / 1000;
 
   return (
-    <Box component="span" className={className}>
-      {prefix ? `${prefix} ${label}` : label}
-    </Box>
+    <span
+      className={className}
+      style={{ display: 'inline-block', position: 'relative' }}
+    >
+      <AnimatePresence mode="wait" initial={false}>
+        <motion.span
+          key={text}
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: fade, ease: 'easeOut' }}
+          style={{ display: 'inline-block' }}
+        >
+          {text}
+        </motion.span>
+      </AnimatePresence>
+    </span>
   );
 }
