@@ -34,6 +34,7 @@ type Props = {
   offer: ActivityOffer;
   onSupportClick?: (offer: ActivityOffer) => void;
   onTryAgainClick?: (offer: ActivityOffer) => void;
+  onInvestigateClick?: (offer: ActivityOffer) => void;
 };
 
 // Single-line layout: icon, title, reason (with orange dot), "Resolve →" button.
@@ -43,6 +44,7 @@ export function OfferActivityCardNeedsAttention({
   offer,
   onSupportClick,
   onTryAgainClick,
+  onInvestigateClick,
 }: Props) {
   const theme = useTheme();
   const tone = theme.palette.activity.needs_attention;
@@ -105,6 +107,35 @@ export function OfferActivityCardNeedsAttention({
               {reason}
             </Box>
           </Box>
+          {onInvestigateClick && (
+            <ButtonBase
+              onClick={(event: React.MouseEvent<HTMLButtonElement>) => {
+                event.stopPropagation();
+                onInvestigateClick(offer);
+              }}
+              disableRipple
+              sx={{
+                mt: 0.75,
+                fontSize: 12,
+                fontWeight: 500,
+                color: 'text.secondary',
+                textDecoration: 'underline',
+                textUnderlineOffset: 2,
+                cursor: 'pointer',
+                borderRadius: 4,
+                px: 0,
+                py: 0,
+                transition: 'color 120ms',
+                '&:hover': { color: 'text.primary' },
+                '&:focus-visible': {
+                  outline: `2px solid ${tone.main}`,
+                  outlineOffset: 2,
+                },
+              }}
+            >
+              Why is this stuck?
+            </ButtonBase>
+          )}
         </Box>
         <ButtonBase
           onClick={(event: React.MouseEvent<HTMLButtonElement>) => {

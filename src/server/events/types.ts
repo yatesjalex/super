@@ -103,7 +103,31 @@ export type ActivityEvent =
       offer_id: string;
       event_id: string;
       payout: string | null;
+    }
+  | {
+      seq: number;
+      kind: 'investigation_completed';
+      at: string;
+      actor: Actor;
+      offer_id: string;
+      at_seq: number;
+      summary: string;
+      recommendation: InvestigationRecommendation | null;
+      tool_calls: InvestigationToolCall[];
     };
+
+export type InvestigationRecommendation = {
+  label: string;
+  action: 'recheck_attribution' | 'contact_support' | 'wait';
+  partner_event?: 'attribution_verified' | 'attribution_failed';
+};
+
+export type InvestigationToolCall = {
+  id: string;
+  name: string;
+  input: Record<string, unknown>;
+  output: unknown;
+};
 
 export type ActivityEventKind = ActivityEvent['kind'];
 

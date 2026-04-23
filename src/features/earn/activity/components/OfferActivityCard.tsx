@@ -14,6 +14,7 @@ type Props = {
   status: ActivityStatus;
   onSupportClick?: (offer: ActivityOffer) => void;
   onTryAgainClick?: (offer: ActivityOffer) => void;
+  onInvestigateClick?: (offer: ActivityOffer) => void;
   onCardClick?: (offer: ActivityOffer) => void;
 };
 
@@ -22,6 +23,7 @@ function renderVariant(
   offer: ActivityOffer,
   onSupportClick: Props['onSupportClick'],
   onTryAgainClick: Props['onTryAgainClick'],
+  onInvestigateClick: Props['onInvestigateClick'],
   onCardClick: Props['onCardClick'],
 ) {
   switch (status) {
@@ -37,6 +39,7 @@ function renderVariant(
           offer={offer}
           onSupportClick={onSupportClick}
           onTryAgainClick={onTryAgainClick}
+          onInvestigateClick={onInvestigateClick}
         />
       );
   }
@@ -47,6 +50,7 @@ export function OfferActivityCard({
   status,
   onSupportClick,
   onTryAgainClick,
+  onInvestigateClick,
   onCardClick,
 }: Props) {
   const transition = { duration: CARD_MORPH_MS / 1000, ease: 'easeOut' as const };
@@ -61,7 +65,14 @@ export function OfferActivityCard({
         transition={transition}
         style={{ willChange: 'transform, opacity' }}
       >
-        {renderVariant(status, offer, onSupportClick, onTryAgainClick, onCardClick)}
+        {renderVariant(
+          status,
+          offer,
+          onSupportClick,
+          onTryAgainClick,
+          onInvestigateClick,
+          onCardClick,
+        )}
       </motion.div>
     </AnimatePresence>
   );

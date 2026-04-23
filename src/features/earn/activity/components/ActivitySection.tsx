@@ -16,6 +16,7 @@ type Props = {
   itemMinWidth?: number;
   onSupportClick?: (offer: ActivityOffer) => void;
   onTryAgainClick?: (offer: ActivityOffer) => void;
+  onInvestigateClick?: (offer: ActivityOffer) => void;
   onCardClick?: (offer: ActivityOffer) => void;
 };
 
@@ -26,6 +27,7 @@ export function ActivitySection({
   itemMinWidth,
   onSupportClick,
   onTryAgainClick,
+  onInvestigateClick,
   onCardClick,
 }: Props) {
   const theme = useTheme();
@@ -73,6 +75,7 @@ export function ActivitySection({
             status={status}
             onSupportClick={onSupportClick}
             onTryAgainClick={onTryAgainClick}
+            onInvestigateClick={onInvestigateClick}
             onCardClick={onCardClick}
           />
         ))}

@@ -10,7 +10,9 @@ export type TrackEvent =
   | 'my_activity_chip_tab_clicked'
   | 'my_activity_coming_soon_opened'
   | 'my_activity_ada_continue_clicked'
-  | 'my_activity_partner_webhook_fired';
+  | 'my_activity_partner_webhook_fired'
+  | 'my_activity_investigate_clicked'
+  | 'my_activity_investigation_action_clicked';
 
 export function track(event: TrackEvent, props: Record<string, unknown> = {}): void {
   console.log('[track]', event, props);
