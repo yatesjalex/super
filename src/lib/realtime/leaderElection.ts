@@ -1,5 +1,5 @@
-const STORAGE_KEY = 'super-activity-sse-leader';
-const LOCK_TTL_MS = 6_000;
+const STORAGE_KEY = 'super-activity-sse-leader:v2';
+const LOCK_TTL_MS = 3_000;
 
 type Lock = {
   tabId: string;

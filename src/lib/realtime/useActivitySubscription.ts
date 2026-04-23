@@ -16,8 +16,8 @@ import {
 
 const BROADCAST_CHANNEL = 'super-activity-sse';
 const BACKOFF_MS = [1_000, 2_000, 5_000, 10_000, 10_000];
-const LEADER_HEARTBEAT_MS = 2_000;
-const LEADER_POLL_MS = 1_500;
+const LEADER_HEARTBEAT_MS = 1_000;
+const LEADER_POLL_MS = 750;
 const MAX_LAST_EVENT_ID = 'super-activity-last-event-id';
 
 export type SubscriptionStatus = 'connecting' | 'open' | 'reconnecting' | 'offline';
@@ -137,11 +137,19 @@ export function useActivitySubscription(): ActivitySubscriptionState {
     const handleEvent = (event: ActivityEvent) => {
       applyToCache(event);
       const eventTime = Date.now();
-      setState((prev) => ({
-        ...prev,
-        lastEventAt: eventTime,
-        eventsReceived: prev.eventsReceived + 1,
-      }));
+      setState((prev) => {
+        const nextStatus: SubscriptionStatus =
+          prev.status === 'offline' ? 'offline' : 'open';
+        if (nextStatus !== lastStatus && currentRole === 'leader') {
+          lastStatus = nextStatus;
+        }
+        return {
+          ...prev,
+          status: nextStatus,
+          lastEventAt: eventTime,
+          eventsReceived: prev.eventsReceived + 1,
+        };
+      });
       if (channel && currentRole === 'leader') {
         const message: BroadcastMessage = { kind: 'event', event };
         channel.postMessage(message);
@@ -239,7 +247,9 @@ export function useActivitySubscription(): ActivitySubscriptionState {
         if (!refreshLock(tabId)) {
           teardownLeader();
           becomeFollower();
+          return;
         }
+        broadcastStatus(lastStatus, null);
       }, LEADER_HEARTBEAT_MS);
       openLeaderStream();
     };
@@ -303,8 +313,15 @@ export function useActivitySubscription(): ActivitySubscriptionState {
       });
     }
 
+    const handlePageHide = () => {
+      if (currentRole === 'leader') {
+        releaseLock(tabId);
+      }
+    };
+
     window.addEventListener('offline', handleOffline);
     window.addEventListener('online', handleOnline);
+    window.addEventListener('pagehide', handlePageHide);
 
     if (navigator && navigator.onLine === false) {
       lastStatus = 'offline';
@@ -335,6 +352,7 @@ export function useActivitySubscription(): ActivitySubscriptionState {
       teardownLeader();
       window.removeEventListener('offline', handleOffline);
       window.removeEventListener('online', handleOnline);
+      window.removeEventListener('pagehide', handlePageHide);
       if (channel) channel.close();
     };
   }, [applyToCache]);

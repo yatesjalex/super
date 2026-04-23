@@ -21,6 +21,7 @@ import type {
   OfferSnapshot,
   ScenarioKey,
 } from '../events/types';
+import { PARTNER_EVENT_NAMES } from '../webhooks/translate';
 
 const eventSchema = z.object({
   id: z.string(),
@@ -96,25 +97,26 @@ function cloneFixture(): FixtureShape {
   return JSON.parse(JSON.stringify(scenariosFixture)) as FixtureShape;
 }
 
-const store = new Map<string, OfferSnapshot>();
+type DealsState = { store: Map<string, OfferSnapshot>; seeded: boolean };
+
+const DEALS_GLOBAL_KEY = Symbol.for('super.routers.deals');
+
+type GlobalWithDeals = typeof globalThis & { [DEALS_GLOBAL_KEY]?: DealsState };
+
+function getDealsState(): DealsState {
+  const g = globalThis as GlobalWithDeals;
+  let existing = g[DEALS_GLOBAL_KEY];
+  if (!existing) {
+    existing = { store: new Map(), seeded: false };
+    g[DEALS_GLOBAL_KEY] = existing;
+  }
+  return existing;
+}
 
 const SEED_ACTOR: Actor = { kind: 'system' };
 const USER_ACTOR: Actor = { kind: 'user', id: 'demo-user' };
 
-function reprojectOffer(offerId: string): OfferSnapshot | null {
-  const events = getEventsForOffer(offerId);
-  const snapshot = projectOfferFromEvents(events);
-  if (snapshot) {
-    store.set(offerId, snapshot);
-  } else {
-    store.delete(offerId);
-  }
-  return snapshot;
-}
-
-export function __resetActivityStore(): void {
-  store.clear();
-  __resetActivityEventLog();
+function seedIntoStore(store: Map<string, OfferSnapshot>): void {
   const seed = cloneFixture();
   for (const scenarioKey of SCENARIO_KEYS) {
     for (const entry of seed[scenarioKey]) {
@@ -130,7 +132,38 @@ export function __resetActivityStore(): void {
   }
 }
 
-__resetActivityStore();
+export function reprojectOffer(offerId: string): OfferSnapshot | null {
+  const { store } = getDealsState();
+  const events = getEventsForOffer(offerId);
+  const snapshot = projectOfferFromEvents(events);
+  if (snapshot) {
+    store.set(offerId, snapshot);
+  } else {
+    store.delete(offerId);
+  }
+  return snapshot;
+}
+
+export function getOfferSnapshot(offerId: string): OfferSnapshot | null {
+  return getDealsState().store.get(offerId) ?? null;
+}
+
+export function __resetActivityStore(): void {
+  const state = getDealsState();
+  state.store.clear();
+  __resetActivityEventLog();
+  seedIntoStore(state.store);
+  state.seeded = true;
+}
+
+function ensureSeeded(): void {
+  const state = getDealsState();
+  if (state.seeded) return;
+  seedIntoStore(state.store);
+  state.seeded = true;
+}
+
+ensureSeeded();
 
 function keysForScenario(scenario: Scenario): ScenarioKey[] {
   switch (scenario) {
@@ -301,7 +334,7 @@ export const dealsRouter = router({
         in_progress: [],
         completed: [],
       };
-      for (const snapshot of store.values()) {
+      for (const snapshot of getDealsState().store.values()) {
         if (!allowed.has(snapshot.scenario_key)) continue;
         bucketed[snapshot._bucket].push(buildOffer(snapshot, now));
       }
@@ -343,7 +376,7 @@ export const dealsRouter = router({
     .input(updateInputSchema)
     .output(mutationResponseSchema)
     .mutation(({ input }) => {
-      if (!store.has(input.id)) {
+      if (!getDealsState().store.has(input.id)) {
         throw new TRPCError({
           code: 'NOT_FOUND',
           message: `No activity offer placement found with id "${input.id}"`,
@@ -370,7 +403,7 @@ export const dealsRouter = router({
     .input(deleteInputSchema)
     .output(deleteResponseSchema)
     .mutation(({ input }) => {
-      if (!store.has(input.id)) {
+      if (!getDealsState().store.has(input.id)) {
         throw new TRPCError({
           code: 'NOT_FOUND',
           message: `No activity offer placement found with id "${input.id}"`,
@@ -383,5 +416,44 @@ export const dealsRouter = router({
       });
       reprojectOffer(input.id);
       return { data: { id: input.id, deleted: true } };
+    }),
+
+  simulatePartnerWebhook: publicProcedure
+    .input(
+      z.object({
+        partner_slug: z.string().min(1),
+        event_name: z.enum(PARTNER_EVENT_NAMES),
+        offer_id: z.string().min(1),
+        event_id: z.string().min(1).optional(),
+        idempotency_key: z.string().min(1),
+      }),
+    )
+    .output(
+      z.object({
+        data: z.object({
+          event_seq: z.number(),
+          duplicate: z.boolean(),
+        }),
+      }),
+    )
+    .mutation(async ({ input }) => {
+      const { processPartnerWebhook } = await import('../webhooks/process');
+      const result = processPartnerWebhook(input);
+      switch (result.kind) {
+        case 'ok':
+          return { data: { event_seq: result.event_seq, duplicate: false } };
+        case 'duplicate':
+          return { data: { event_seq: result.event_seq, duplicate: true } };
+        case 'offer_not_found':
+          throw new TRPCError({
+            code: 'NOT_FOUND',
+            message: `No activity offer placement found with id "${input.offer_id}"`,
+          });
+        case 'invalid':
+          throw new TRPCError({
+            code: 'BAD_REQUEST',
+            message: result.reason,
+          });
+      }
     }),
 });

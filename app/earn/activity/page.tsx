@@ -7,6 +7,8 @@ import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Skeleton from '@mui/material/Skeleton';
 import Typography from '@mui/material/Typography';
+import { PartnerSimulator } from '@/features/earn/activity/admin/PartnerSimulator';
+import { useAdminMode } from '@/features/earn/activity/admin/useAdminMode';
 import { ActivitySection } from '@/features/earn/activity/components/ActivitySection';
 import {
   AdaSupportMock,
@@ -83,6 +85,12 @@ export default function MyActivityPage() {
     useActivityOfferPlacements();
   const { refresh, isRefreshing } = useRefreshActivity();
   const subscription = useActivitySubscription();
+  const adminMode = useAdminMode();
+
+  const allOffers = useMemo(
+    () => [...needsAttention, ...inProgress, ...tracking, ...rewarded],
+    [needsAttention, inProgress, tracking, rewarded],
+  );
 
   const [adaPayload, setAdaPayload] = useState<AdaSupportPayload | null>(null);
   const [tab, setTab] = useState<'for_you' | 'activity' | 'offers'>('activity');
@@ -307,6 +315,8 @@ export default function MyActivityPage() {
           onClose={closeComingSoon}
         />
       </Box>
+
+      {adminMode && <PartnerSimulator offers={allOffers} />}
     </Box>
   );
 }

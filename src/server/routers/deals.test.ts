@@ -1,6 +1,7 @@
 import { TRPCError } from '@trpc/server';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { Context } from '../context';
+import { __resetIdempotencyStore } from '../webhooks/idempotency';
 import { appRouter } from './_app';
 import { __resetActivityStore } from './deals';
 
@@ -10,10 +11,12 @@ function caller(scenario: Context['scenario'] = 'mixed') {
 
 beforeEach(() => {
   __resetActivityStore();
+  __resetIdempotencyStore();
 });
 
 afterEach(() => {
   __resetActivityStore();
+  __resetIdempotencyStore();
 });
 
 describe('deals.createActivityOfferPlacement', () => {
@@ -348,5 +351,75 @@ describe('deals.getActivityEvents', () => {
 
     const after = await caller().getActivityEvents({ since_seq: before.latest_seq });
     expect(after.events).toEqual([]);
+  });
+});
+
+describe('deals.simulatePartnerWebhook', () => {
+  const NEEDS_ATTENTION_OFFER = 'a7b3c1d4-2e5f-4a68-9d70-5c2e8f1b4a09';
+
+  it('flips a RETRY offer to IN_PROGRESS on attribution_verified', async () => {
+    const before = await caller('mixed').getActivityOfferPlacements({
+      device_platform: 'web',
+    });
+    const retryCard = before.data.pending.find((o) => o.id === NEEDS_ATTENTION_OFFER);
+    expect(retryCard?.user_offer_activity.status).toBe('RETRY');
+
+    const result = await caller().simulatePartnerWebhook({
+      partner_slug: 'adjoe',
+      event_name: 'attribution_verified',
+      offer_id: NEEDS_ATTENTION_OFFER,
+      idempotency_key: 'wh_1',
+    });
+    expect(result.data.duplicate).toBe(false);
+    expect(result.data.event_seq).toBeGreaterThan(0);
+
+    const after = await caller('mixed').getActivityOfferPlacements({
+      device_platform: 'web',
+    });
+    const movedCard = after.data.in_progress.find((o) => o.id === NEEDS_ATTENTION_OFFER);
+    expect(movedCard?.user_offer_activity.status).toBe('IN_PROGRESS');
+  });
+
+  it('is idempotent — duplicate key returns duplicate=true with same seq', async () => {
+    const first = await caller().simulatePartnerWebhook({
+      partner_slug: 'adjoe',
+      event_name: 'attribution_verified',
+      offer_id: NEEDS_ATTENTION_OFFER,
+      idempotency_key: 'wh_dup',
+    });
+    const second = await caller().simulatePartnerWebhook({
+      partner_slug: 'adjoe',
+      event_name: 'attribution_verified',
+      offer_id: NEEDS_ATTENTION_OFFER,
+      idempotency_key: 'wh_dup',
+    });
+    expect(second.data.duplicate).toBe(true);
+    expect(second.data.event_seq).toBe(first.data.event_seq);
+  });
+
+  it('throws NOT_FOUND for an unknown offer_id', async () => {
+    await expect(
+      caller().simulatePartnerWebhook({
+        partner_slug: 'adjoe',
+        event_name: 'attribution_verified',
+        offer_id: 'does-not-exist',
+        idempotency_key: 'wh_nf',
+      }),
+    ).rejects.toMatchObject({
+      code: 'NOT_FOUND',
+    } satisfies Pick<TRPCError, 'code'>);
+  });
+
+  it('throws BAD_REQUEST when milestone_completed lacks event_id', async () => {
+    await expect(
+      caller().simulatePartnerWebhook({
+        partner_slug: 'gokart',
+        event_name: 'milestone_completed',
+        offer_id: 'c4e9f2a1-8b5d-4f7a-9c2e-1d3b6a8e0f42',
+        idempotency_key: 'wh_mc_bad',
+      }),
+    ).rejects.toMatchObject({
+      code: 'BAD_REQUEST',
+    } satisfies Pick<TRPCError, 'code'>);
   });
 });
