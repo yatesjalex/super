@@ -1,4 +1,5 @@
 import { NextRequest } from 'next/server';
+import { ensureSeeded } from '@/server/activity/state';
 import { getEventsSince, getLatestSeq } from '@/server/events/log';
 import { subscribe } from '@/server/events/broadcaster';
 import type { ActivityEvent } from '@/server/events/types';
@@ -27,6 +28,12 @@ function sseFrame(event: string | null, data: string, id?: number): string {
 }
 
 export async function GET(request: NextRequest) {
+  // Vercel routes SSE, tRPC, and webhook traffic to separate Lambdas, each
+  // with their own in-memory state. A cold SSE Lambda would otherwise send
+  // `replayed_count: 0` and strand the client on an empty snapshot. The seed
+  // call is idempotent.
+  ensureSeeded();
+
   const encoder = new TextEncoder();
   const lastEventId = parseLastEventId(request.headers.get('last-event-id'));
 

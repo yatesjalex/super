@@ -3,15 +3,15 @@ import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { publicProcedure, router } from '../trpc';
 import type { Scenario } from '../context';
-import scenariosFixture from '../fixtures/scenarios.json';
 import {
-  __resetActivityEventLog,
-  appendEvent,
-  getEventsForOffer,
-  getEventsSince,
-  getLatestSeq,
-} from '../events/log';
-import { projectOfferFromEvents } from '../events/projection';
+  __resetActivityStore,
+  SCENARIO_KEYS,
+  ensureSeeded,
+  getDealsState,
+  getOfferSnapshot,
+  reprojectOffer,
+} from '../activity/state';
+import { appendEvent, getEventsSince, getLatestSeq } from '../events/log';
 import { buildOffer, type WireOffer } from '../events/buildOffer';
 import type {
   ActivityEvent,
@@ -24,6 +24,8 @@ import type {
 import { PARTNER_EVENT_NAMES } from '../webhooks/translate';
 import { findCachedInvestigation } from '../ai/cache';
 import { isDemoMode } from '../ai/anthropic';
+
+export { __resetActivityStore, getOfferSnapshot, reprojectOffer };
 
 const eventSchema = z.object({
   id: z.string(),
@@ -85,85 +87,8 @@ const responseSchema = z.object({
 });
 
 const BUCKETS = ['pending', 'in_progress', 'completed'] as const satisfies readonly Bucket[];
-const SCENARIO_KEYS = [
-  'tracking',
-  'needs_attention',
-  'in_progress',
-  'rewarded',
-] as const satisfies readonly ScenarioKey[];
 
-type FixtureEntry = Omit<OfferSnapshot, 'scenario_key'>;
-type FixtureShape = Record<ScenarioKey, FixtureEntry[]>;
-
-function cloneFixture(): FixtureShape {
-  return JSON.parse(JSON.stringify(scenariosFixture)) as FixtureShape;
-}
-
-type DealsState = { store: Map<string, OfferSnapshot>; seeded: boolean };
-
-const DEALS_GLOBAL_KEY = Symbol.for('super.routers.deals');
-
-type GlobalWithDeals = typeof globalThis & { [DEALS_GLOBAL_KEY]?: DealsState };
-
-function getDealsState(): DealsState {
-  const g = globalThis as GlobalWithDeals;
-  let existing = g[DEALS_GLOBAL_KEY];
-  if (!existing) {
-    existing = { store: new Map(), seeded: false };
-    g[DEALS_GLOBAL_KEY] = existing;
-  }
-  return existing;
-}
-
-const SEED_ACTOR: Actor = { kind: 'system' };
 const USER_ACTOR: Actor = { kind: 'user', id: 'demo-user' };
-
-function seedIntoStore(store: Map<string, OfferSnapshot>): void {
-  const seed = cloneFixture();
-  for (const scenarioKey of SCENARIO_KEYS) {
-    for (const entry of seed[scenarioKey]) {
-      const snapshot: OfferSnapshot = { ...entry, scenario_key: scenarioKey };
-      appendEvent({
-        kind: 'offer_created',
-        actor: SEED_ACTOR,
-        offer_id: snapshot.id,
-        payload: snapshot,
-      });
-      store.set(snapshot.id, snapshot);
-    }
-  }
-}
-
-export function reprojectOffer(offerId: string): OfferSnapshot | null {
-  const { store } = getDealsState();
-  const events = getEventsForOffer(offerId);
-  const snapshot = projectOfferFromEvents(events);
-  if (snapshot) {
-    store.set(offerId, snapshot);
-  } else {
-    store.delete(offerId);
-  }
-  return snapshot;
-}
-
-export function getOfferSnapshot(offerId: string): OfferSnapshot | null {
-  return getDealsState().store.get(offerId) ?? null;
-}
-
-export function __resetActivityStore(): void {
-  const state = getDealsState();
-  state.store.clear();
-  __resetActivityEventLog();
-  seedIntoStore(state.store);
-  state.seeded = true;
-}
-
-function ensureSeeded(): void {
-  const state = getDealsState();
-  if (state.seeded) return;
-  seedIntoStore(state.store);
-  state.seeded = true;
-}
 
 ensureSeeded();
 
