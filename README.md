@@ -34,6 +34,30 @@ The same page renders five different fixture slices via a `?scenario=` URL param
 The scenario filter lives on the server (`src/server/context.ts`) and is forwarded by the tRPC
 client (`src/lib/trpcProvider.tsx`) — no UI toggle, safe to leave wired in production.
 
+## v2 — live, explainable, production-shaped
+
+v1 is a snapshot. v2 turns the page into a small but real rewards platform: every state change
+is an auditable event, partner webhooks fan out to the browser over SSE, and a Claude-powered
+agent will stream its reasoning when you ask **"Why is this stuck?"**. Four pillars:
+
+| Pillar | Source | What to look for |
+|---|---|---|
+| **Event-sourced ledger** | [`src/server/events/log.ts`](src/server/events/log.ts), [`src/server/events/projection.ts`](src/server/events/projection.ts) | Every mutation appends an `ActivityEvent`; the read path is a deterministic projection. `deals.getActivityEvents` is the audit log. |
+| **SSE broadcast + multi-tab sync** | [`app/api/events/activity/route.ts`](app/api/events/activity/route.ts), [`src/lib/realtime/useActivitySubscription.ts`](src/lib/realtime/useActivitySubscription.ts) | One `EventSource` per browser, leader-elected via `BroadcastChannel`, auto-reconnects with `Last-Event-ID` replay. |
+| **Partner webhook simulator** | [`app/api/webhooks/partner/route.ts`](app/api/webhooks/partner/route.ts), [`src/features/earn/activity/admin/PartnerSimulator.tsx`](src/features/earn/activity/admin/PartnerSimulator.tsx) | HMAC-signed, idempotent on `(partner_slug, idempotency_key)`. Admin panel gated behind `?admin=1`. |
+| **Investigation Agent** | [`src/server/ai/investigate.ts`](src/server/ai/investigate.ts), [`src/features/earn/activity/components/InvestigationDrawer.tsx`](src/features/earn/activity/components/InvestigationDrawer.tsx) | `claude-sonnet-4-6` with prompt caching, extended thinking, tool use, and streaming. Falls back to a recorded response when `ANTHROPIC_API_KEY` is unset. |
+
+**Demo it:** open [`docs/demo-script.md`](docs/demo-script.md) for a 7-minute walkthrough, then
+visit the scenarios in this order:
+
+1. [`/earn/activity?scenario=mixed`](http://localhost:3000/earn/activity?scenario=mixed) — baseline.
+2. [`/earn/activity?scenario=mixed&admin=1`](http://localhost:3000/earn/activity?scenario=mixed&admin=1) — open the Partner Simulator and fire `attribution_verified` on the Needs attention card.
+3. Open the same URL in a second tab to watch both update in lockstep.
+4. [`/earn/activity?scenario=needs-attention&admin=1`](http://localhost:3000/earn/activity?scenario=needs-attention&admin=1) — click `Why is this stuck?` on **Hulu+ Live TV** and watch the agent stream.
+
+The full v2 execution plan, with phase budgets, off-ramps, and demo flow, is in
+[`docs/investigations/my-activity-v2-live-platform-phases.md`](docs/investigations/my-activity-v2-live-platform-phases.md).
+
 ## What's in the demo
 
 - **Closed four-status model**, derived from `bucket + user_offer_activity.status + created_at` in
@@ -93,8 +117,10 @@ production hostname in an incognito window.
 
 ## Docs
 
+- [docs/demo-script.md](docs/demo-script.md) — 7-minute v2 walkthrough you can run cold against the preview URL
+- [docs/investigations/my-activity-v2-live-platform-phases.md](docs/investigations/my-activity-v2-live-platform-phases.md) — v2 execution plan: event log, SSE, Investigation Agent, CI
 - [docs/investigations/my-activity-page-progress-improvement-plan.md](docs/investigations/my-activity-page-progress-improvement-plan.md) — problem statement, HAR evidence, four-status model, card anatomy
-- [docs/investigations/my-activity-implementation-phases.md](docs/investigations/my-activity-implementation-phases.md) — 12-hour execution plan, eight slots, off-ramps, additive scope
+- [docs/investigations/my-activity-implementation-phases.md](docs/investigations/my-activity-implementation-phases.md) — v1 12-hour execution plan, eight slots, off-ramps, additive scope
 - [docs/super-architecture.md](docs/super-architecture.md) — reverse-engineered stack map of the real Super.com surface
 - [CLAUDE.md](CLAUDE.md) — agent guardrails for working in this repo
 
