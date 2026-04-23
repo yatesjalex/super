@@ -12,6 +12,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { trpc } from '@/lib/trpc';
 import type { ActivityOffer } from '../lib/types';
 import type { InvestigationToolCallDisplay } from '../hooks/useInvestigation';
+import { DOCKBAR_HEIGHT } from '@/features/ops/LiveOpsConsole';
 import { useInvestigation } from '../hooks/useInvestigation';
 import { OfferTile } from './OfferTile';
 import { StatusPill } from './StatusPill';
@@ -196,7 +197,8 @@ export function InvestigationDrawer({
             <Box
               sx={{
                 px: 3,
-                py: 2.25,
+                pt: 2.25,
+                pb: `calc(${theme.spacing(2.25)} + ${DOCKBAR_HEIGHT}px)`,
                 borderTop: `1px solid ${theme.palette.divider}`,
                 backgroundColor: theme.palette.surface.muted,
                 display: 'flex',
