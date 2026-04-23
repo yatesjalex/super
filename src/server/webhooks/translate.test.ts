@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import type { OfferSnapshot } from '../events/types';
+import { buildOffer } from '../events/buildOffer';
+import type { ActivityEvent, ActivityEventInput, OfferSnapshot } from '../events/types';
+import { applyEvent, type ActivityResponse } from '@/lib/realtime/applyEvent';
 import {
   PARTNER_EVENT_NAMES,
   TranslationError,
@@ -132,7 +134,12 @@ describe('translatePartnerWebhook', () => {
       }
     });
 
-    it('does not re-patch _bucket when already in_progress', () => {
+    it('always emits _bucket=in_progress so a drifted client reconciles', () => {
+      // Vercel Fluid Compute routes webhooks and SSE/polling across lambda
+      // instances. The server's snapshot may already sit in the target bucket
+      // on this instance while a *different* lambda advanced the client's
+      // view into a non-canonical bucket. Emitting _bucket unconditionally is
+      // a no-op when they agree and a self-heal when they don't.
       const snapshot = makeSnapshot({ _bucket: 'in_progress' });
       const { effects } = translatePartnerWebhook(
         {
@@ -145,7 +152,7 @@ describe('translatePartnerWebhook', () => {
       );
       const update = effects.find((e) => e.kind === 'offer_updated');
       if (update?.kind === 'offer_updated') {
-        expect(update.patch._bucket).toBeUndefined();
+        expect(update.patch._bucket).toBe('in_progress');
       }
     });
   });
@@ -195,7 +202,13 @@ describe('translatePartnerWebhook', () => {
       }
     });
 
-    it('does not re-patch _bucket when already pending', () => {
+    it('always emits _bucket=pending so a drifted client reconciles', () => {
+      // Regression for the "fire twice to move to Needs Attention" bug: on
+      // Vercel, the webhook lambda and the lambda the client is hydrating
+      // from can diverge. If this lambda already shows pending/RETRY while
+      // the client still shows in_progress/IN_PROGRESS, a patch without
+      // _bucket leaves the client stranded — deriveActivityStatus short-
+      // circuits on bucket='in_progress' before ever looking at status.
       const snapshot = makeSnapshot({ _bucket: 'pending' });
       const { effects } = translatePartnerWebhook(
         {
@@ -208,7 +221,7 @@ describe('translatePartnerWebhook', () => {
       );
       const update = effects.find((e) => e.kind === 'offer_updated');
       if (update?.kind === 'offer_updated') {
-        expect(update.patch._bucket).toBeUndefined();
+        expect(update.patch._bucket).toBe('pending');
       }
     });
   });
@@ -230,6 +243,82 @@ describe('translatePartnerWebhook', () => {
         expect(update.patch._bucket).toBe('completed');
         expect(update.patch.user_offer_activity).toEqual({ status: 'COMPLETED' });
       }
+    });
+
+    it('always emits _bucket=completed so a drifted client reconciles', () => {
+      const snapshot = makeSnapshot({ _bucket: 'completed' });
+      const { effects } = translatePartnerWebhook(
+        {
+          partner_slug: 'adjoe',
+          event_name: 'reward_paid',
+          offer_id: 'offer-abc',
+          idempotency_key: 'k1',
+        },
+        { snapshot },
+      );
+      const update = effects.find((e) => e.kind === 'offer_updated');
+      if (update?.kind === 'offer_updated') {
+        expect(update.patch._bucket).toBe('completed');
+      }
+    });
+  });
+
+  describe('cross-instance drift regression', () => {
+    // Reproduces the HAR'd bug: a user fires attribution_failed once and the
+    // card stays in "In Progress" because the webhook landed on a lambda
+    // whose in-memory snapshot never saw the preceding attribution_verified.
+    // That lambda's snapshot already sat in `pending`, so the emitted patch
+    // omitted `_bucket`. The client — which had advanced to `in_progress`
+    // via a different lambda — applied the status-only patch and stayed put,
+    // because deriveActivityStatus short-circuits on bucket='in_progress'.
+    const NOW = new Date('2026-04-23T08:32:33.093Z');
+    const OFFER_ID = 'a7b3c1d4-2e5f-4a68-9d70-5c2e8f1b4a09';
+
+    function clientView(snapshot: OfferSnapshot): ActivityResponse {
+      const data: ActivityResponse['data'] = { pending: [], in_progress: [], completed: [] };
+      data[snapshot._bucket].push(buildOffer(snapshot, NOW));
+      return { data };
+    }
+
+    function stamp(inputs: ActivityEventInput[]): ActivityEvent[] {
+      return inputs.map((input, index) => ({
+        ...(input as object),
+        seq: 1000 + index,
+        at: NOW.toISOString(),
+      } as ActivityEvent));
+    }
+
+    it('moves a drifted client to needs_attention on the first attribution_failed', () => {
+      // Client state: offer lives in `in_progress` (advanced by a prior
+      // attribution_verified webhook that hit a different lambda).
+      const clientOffer = makeSnapshot({
+        id: OFFER_ID,
+        _bucket: 'in_progress',
+        user_offer_activity: { status: 'IN_PROGRESS' },
+      });
+      let response: ActivityResponse | undefined = clientView(clientOffer);
+
+      // Server handling the webhook has a snapshot that *already* sits in
+      // pending/RETRY — it never saw the prior verified webhook.
+      const serverSnapshot = makeSnapshot({ id: OFFER_ID });
+
+      const translated = translatePartnerWebhook(
+        {
+          partner_slug: 'adjoe',
+          event_name: 'attribution_failed',
+          offer_id: OFFER_ID,
+          idempotency_key: 'evt_first_failed',
+        },
+        { snapshot: serverSnapshot },
+      );
+
+      for (const event of stamp([translated.audit, ...translated.effects])) {
+        response = applyEvent(response, event, { now: NOW });
+      }
+
+      expect(response?.data.pending.map((o) => o.id)).toEqual([OFFER_ID]);
+      expect(response?.data.in_progress).toHaveLength(0);
+      expect(response?.data.pending[0].user_offer_activity.status).toBe('RETRY');
     });
   });
 
