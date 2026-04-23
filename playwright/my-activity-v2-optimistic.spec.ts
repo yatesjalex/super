@@ -30,6 +30,21 @@ async function firePartnerWebhook(baseURL: string, payload: PartnerWebhookPayloa
   return { status: response.status };
 }
 
+type OptimisticTestBridge = {
+  getOptimisticStore: () => {
+    add: (
+      input: { offer_id: string; patch: { user_offer_activity_status: string } },
+      options: { onRetry: () => void },
+    ) => { mutation_id: string };
+    getEntries: () => unknown[];
+  };
+};
+
+type BridgeWindow = Window & {
+  __superTestHooks?: OptimisticTestBridge;
+  __superRetryCalls?: number;
+};
+
 test.describe('My Activity v2 — optimistic & conflict resolution', () => {
   test('a concurrent partner webhook raises a conflict toast against an in-flight optimistic mutation', async ({
     page,
@@ -42,34 +57,25 @@ test.describe('My Activity v2 — optimistic & conflict resolution', () => {
       timeout: 10_000,
     });
 
-    // Wait for the admin-mode optimistic bridge. Exposed on window in admin mode
-    // so the test can stage an in-flight optimistic entry without racing the UI.
+    // Wait for the dev-only test bridge. Exposed on window when admin mode is
+    // on and NODE_ENV !== 'production' (DCE'd from prod bundles).
     await page.waitForFunction(
-      () => typeof (window as unknown as { __superOptimistic?: unknown }).__superOptimistic === 'function',
+      () => typeof (window as BridgeWindow).__superTestHooks?.getOptimisticStore === 'function',
       { timeout: 5_000 },
     );
 
     // Stage an optimistic entry that says: "I expect Hulu's status to be IN_PROGRESS".
     const mutationId = await page.evaluate((offerId) => {
-      const bridge = (
-        window as unknown as {
-          __superOptimistic: () => {
-            add: (
-              input: { offer_id: string; patch: { user_offer_activity_status: string } },
-              options: { onRetry: () => void },
-            ) => { mutation_id: string };
-          };
-        }
-      ).__superOptimistic;
-      const entry = bridge().add(
+      const w = window as BridgeWindow;
+      const store = w.__superTestHooks!.getOptimisticStore();
+      const entry = store.add(
         {
           offer_id: offerId,
           patch: { user_offer_activity_status: 'IN_PROGRESS' },
         },
         {
           onRetry: () => {
-            (window as unknown as { __superRetryCalls: number }).__superRetryCalls =
-              ((window as unknown as { __superRetryCalls?: number }).__superRetryCalls ?? 0) + 1;
+            w.__superRetryCalls = (w.__superRetryCalls ?? 0) + 1;
           },
         },
       );
@@ -109,16 +115,14 @@ test.describe('My Activity v2 — optimistic & conflict resolution', () => {
 
     // The retry callback was never invoked because the user accepted the remote state.
     const retryCalls = await page.evaluate(
-      () => (window as unknown as { __superRetryCalls?: number }).__superRetryCalls ?? 0,
+      () => (window as BridgeWindow).__superRetryCalls ?? 0,
     );
     expect(retryCalls).toBe(0);
 
     // The optimistic store is empty after resolution.
     const remainingEntries = await page.evaluate(() => {
-      const bridge = (
-        window as unknown as { __superOptimistic: () => { getEntries: () => unknown[] } }
-      ).__superOptimistic;
-      return bridge().getEntries().length;
+      const w = window as BridgeWindow;
+      return w.__superTestHooks!.getOptimisticStore().getEntries().length;
     });
     expect(remainingEntries).toBe(0);
   });
@@ -133,31 +137,22 @@ test.describe('My Activity v2 — optimistic & conflict resolution', () => {
       timeout: 10_000,
     });
     await page.waitForFunction(
-      () => typeof (window as unknown as { __superOptimistic?: unknown }).__superOptimistic === 'function',
+      () => typeof (window as BridgeWindow).__superTestHooks?.getOptimisticStore === 'function',
       { timeout: 5_000 },
     );
 
     await page.evaluate((offerId) => {
-      const bridge = (
-        window as unknown as {
-          __superOptimistic: () => {
-            add: (
-              input: { offer_id: string; patch: { user_offer_activity_status: string } },
-              options: { onRetry: () => void },
-            ) => { mutation_id: string };
-          };
-        }
-      ).__superOptimistic;
-      (window as unknown as { __superRetryCalls: number }).__superRetryCalls = 0;
-      bridge().add(
+      const w = window as BridgeWindow;
+      w.__superRetryCalls = 0;
+      const store = w.__superTestHooks!.getOptimisticStore();
+      store.add(
         {
           offer_id: offerId,
           patch: { user_offer_activity_status: 'IN_PROGRESS' },
         },
         {
           onRetry: () => {
-            (window as unknown as { __superRetryCalls: number }).__superRetryCalls =
-              ((window as unknown as { __superRetryCalls?: number }).__superRetryCalls ?? 0) + 1;
+            w.__superRetryCalls = (w.__superRetryCalls ?? 0) + 1;
           },
         },
       );
@@ -179,7 +174,7 @@ test.describe('My Activity v2 — optimistic & conflict resolution', () => {
     await expect(page.getByTestId('conflict-toast')).toBeHidden({ timeout: 2_000 });
 
     const retryCalls = await page.evaluate(
-      () => (window as unknown as { __superRetryCalls?: number }).__superRetryCalls ?? 0,
+      () => (window as BridgeWindow).__superRetryCalls ?? 0,
     );
     expect(retryCalls).toBe(1);
   });

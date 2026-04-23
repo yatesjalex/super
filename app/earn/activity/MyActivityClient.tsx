@@ -192,14 +192,18 @@ export default function MyActivityClient() {
   }, [refresh]);
 
   useEffect(() => {
+    // DCE'd in production builds: Next.js inlines process.env.NODE_ENV at
+    // build time, so this whole block and the getOptimisticStore import it
+    // references compile out of the prod bundle.
+    if (process.env.NODE_ENV === 'production') return;
     if (!adminMode) return;
     if (typeof window === 'undefined') return;
     const bridge = window as typeof window & {
-      __superOptimistic?: typeof getOptimisticStore;
+      __superTestHooks?: { getOptimisticStore: typeof getOptimisticStore };
     };
-    bridge.__superOptimistic = getOptimisticStore;
+    bridge.__superTestHooks = { getOptimisticStore };
     return () => {
-      delete bridge.__superOptimistic;
+      delete bridge.__superTestHooks;
     };
   }, [adminMode]);
 

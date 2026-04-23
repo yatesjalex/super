@@ -2,24 +2,14 @@ import type { WireOffer } from '@/server/events/buildOffer';
 import type { ActivityEvent, Bucket, OfferPatch } from '@/server/events/types';
 import type { ActivityResponse } from './applyEvent';
 
-export type OptimisticFieldKey =
-  | 'user_offer_activity_status'
-  | 'title'
-  | 'payout'
-  | 'offer_status';
+export type OptimisticFieldKey = 'user_offer_activity_status';
 
 export const OPTIMISTIC_FIELD_KEYS: readonly OptimisticFieldKey[] = [
   'user_offer_activity_status',
-  'title',
-  'payout',
-  'offer_status',
 ];
 
 export type OptimisticPatch = {
   user_offer_activity_status?: string | null;
-  title?: string;
-  payout?: string;
-  offer_status?: string;
 };
 
 export type OptimisticEntry = {
@@ -100,41 +90,27 @@ export function applyOptimisticToOffer(
   offer: WireOffer,
   entry: OptimisticEntry,
 ): WireOffer {
-  const { patch } = entry;
-  if (Object.keys(patch).length === 0) return offer;
-
-  const next: WireOffer = { ...offer };
-  if (patch.title !== undefined) next.title = patch.title;
-  if (patch.payout !== undefined) next.payout = patch.payout;
-  if (patch.offer_status !== undefined) next.offer_status = patch.offer_status;
-  if (patch.user_offer_activity_status !== undefined) {
-    next.user_offer_activity = {
+  if (entry.patch.user_offer_activity_status === undefined) return offer;
+  return {
+    ...offer,
+    user_offer_activity: {
       ...offer.user_offer_activity,
-      status: patch.user_offer_activity_status,
-    };
-  }
-  return next;
+      status: entry.patch.user_offer_activity_status,
+    },
+  };
 }
 
-type EventPatchView = Partial<Record<OptimisticFieldKey, unknown>>;
-
-function eventPatchView(event: ActivityEvent): EventPatchView | null {
+function remoteStatusFor(event: ActivityEvent): string | null | undefined {
   switch (event.kind) {
     case 'offer_updated': {
-      const patch = event.patch as OfferPatch;
-      const view: EventPatchView = {};
-      if (patch.title !== undefined) view.title = patch.title;
-      if (patch.payout !== undefined) view.payout = patch.payout;
-      if (patch.offer_status !== undefined) view.offer_status = patch.offer_status;
-      if (patch.user_offer_activity !== undefined) {
-        view.user_offer_activity_status = patch.user_offer_activity.status ?? null;
-      }
-      return Object.keys(view).length > 0 ? view : null;
+      const userActivity = (event.patch as OfferPatch).user_offer_activity;
+      if (userActivity === undefined) return undefined;
+      return userActivity.status ?? null;
     }
     case 'activity_status_changed':
-      return { user_offer_activity_status: event.to };
+      return event.to;
     default:
-      return null;
+      return undefined;
   }
 }
 
@@ -151,24 +127,21 @@ export function resolveOptimisticAgainstEvent(
     };
   }
 
-  const view = eventPatchView(event);
-  if (!view) return { kind: 'unrelated' };
+  const localStatus = entry.patch.user_offer_activity_status;
+  if (localStatus === undefined) return { kind: 'unrelated' };
 
-  const details: OptimisticConflictDetail[] = [];
-  let overlapping = 0;
+  const remoteStatus = remoteStatusFor(event);
+  if (remoteStatus === undefined) return { kind: 'unrelated' };
 
-  for (const key of OPTIMISTIC_FIELD_KEYS) {
-    const localRaw = entry.patch[key];
-    if (localRaw === undefined) continue;
-    if (!(key in view)) continue;
-    overlapping += 1;
-    const remote = view[key];
-    if (localRaw !== remote) {
-      details.push({ field: key, local_value: localRaw, remote_value: remote });
-    }
-  }
-
-  if (overlapping === 0) return { kind: 'unrelated' };
-  if (details.length === 0) return { kind: 'match' };
-  return { kind: 'conflict', details };
+  if (localStatus === remoteStatus) return { kind: 'match' };
+  return {
+    kind: 'conflict',
+    details: [
+      {
+        field: 'user_offer_activity_status',
+        local_value: localStatus,
+        remote_value: remoteStatus,
+      },
+    ],
+  };
 }

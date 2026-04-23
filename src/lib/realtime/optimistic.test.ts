@@ -79,7 +79,7 @@ describe('createOptimisticEntry', () => {
   it('honours explicit mutation_id and created_at', () => {
     const result = createOptimisticEntry({
       offer_id: OFFER_ID,
-      patch: { title: 'New' },
+      patch: { user_offer_activity_status: 'RETRY' },
       mutation_id: 'fixed',
       created_at: 123,
     });
@@ -89,11 +89,10 @@ describe('createOptimisticEntry', () => {
 });
 
 describe('applyOptimisticToOffer', () => {
-  it('merges the optimistic patch into a wire offer', () => {
+  it('merges the optimistic status into a wire offer', () => {
     const offer = buildOffer(snapshot(), NOW);
-    const e = entry({ user_offer_activity_status: 'IN_PROGRESS', title: 'Override' });
+    const e = entry({ user_offer_activity_status: 'IN_PROGRESS' });
     const patched = applyOptimisticToOffer(offer, e);
-    expect(patched.title).toBe('Override');
     expect(patched.user_offer_activity.status).toBe('IN_PROGRESS');
     expect(patched.user_offer_activity.created_at).toBe(offer.user_offer_activity.created_at);
   });
@@ -217,38 +216,20 @@ describe('resolveOptimisticAgainstEvent', () => {
     expect(result.details[0].field).toBe('_deleted');
   });
 
-  it('reports conflicts per overlapping field only', () => {
-    const multi = entry({
-      user_offer_activity_status: 'IN_PROGRESS',
-      title: 'Optimistic title',
-    });
+  it('returns unrelated for offer_updated that does not touch the status', () => {
     const event: ActivityEvent = {
       seq: 11,
       at: NOW.toISOString(),
       kind: 'offer_updated',
       actor: { kind: 'partner', slug: 'demo' },
       offer_id: OFFER_ID,
-      patch: {
-        title: 'Someone else title',
-        user_offer_activity: { status: 'IN_PROGRESS' },
-      },
+      patch: { payout: '99.00' },
     };
-    const result = resolveOptimisticAgainstEvent(multi, event);
-    expect(result.kind).toBe('conflict');
-    if (result.kind !== 'conflict') return;
-    expect(result.details).toEqual([
-      {
-        field: 'title',
-        local_value: 'Optimistic title',
-        remote_value: 'Someone else title',
-      },
-    ]);
+    expect(resolveOptimisticAgainstEvent(e, event)).toEqual({ kind: 'unrelated' });
   });
 
   it('exposes the list of field keys it knows how to diff', () => {
-    expect(new Set(OPTIMISTIC_FIELD_KEYS)).toEqual(
-      new Set(['user_offer_activity_status', 'title', 'payout', 'offer_status']),
-    );
+    expect(OPTIMISTIC_FIELD_KEYS).toEqual(['user_offer_activity_status']);
   });
 });
 

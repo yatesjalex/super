@@ -17,9 +17,6 @@ type Props = {
 
 const FIELD_LABELS: Record<OptimisticConflictDetail['field'], string> = {
   user_offer_activity_status: 'Status',
-  title: 'Title',
-  payout: 'Payout',
-  offer_status: 'Offer status',
   _deleted: 'Offer removed',
 };
 
