@@ -2,6 +2,9 @@
 
 import { useMemo } from 'react';
 import { trpc } from '@/lib/trpc';
+import { applyOptimisticEntriesToResponse } from '@/lib/realtime/optimistic';
+import type { ActivityResponse } from '@/lib/realtime/applyEvent';
+import { useOptimisticStore } from '@/lib/realtime/useOptimisticStore';
 import {
   deriveActivityStatus,
   type ActivityBucket,
@@ -13,6 +16,7 @@ export type PositionedOffer = {
   offer: ActivityOffer;
   bucket: ActivityBucket;
   status: ActivityStatus;
+  optimistic?: boolean;
 };
 
 export type UseActivityOfferPlacementsResult = {
@@ -33,6 +37,7 @@ export function useActivityOfferPlacements(): UseActivityOfferPlacementsResult {
     { device_platform: 'web' },
     { staleTime: 30_000, refetchOnWindowFocus: true },
   );
+  const { entries } = useOptimisticStore();
 
   const grouped = useMemo(() => {
     const buckets: Record<ActivityStatus, PositionedOffer[]> = {
@@ -43,17 +48,28 @@ export function useActivityOfferPlacements(): UseActivityOfferPlacementsResult {
     };
     if (!query.data) return buckets;
 
+    const optimisticIds = new Set(entries.map((entry) => entry.offer_id));
+    const patched = applyOptimisticEntriesToResponse(
+      query.data as unknown as ActivityResponse,
+      entries,
+    );
+
     for (const bucket of SERVER_BUCKETS) {
-      for (const offer of query.data.data[bucket]) {
+      for (const offer of patched.data[bucket]) {
         const status = deriveActivityStatus({
           bucket,
           userOfferActivity: offer.user_offer_activity,
         });
-        buckets[status].push({ offer, bucket, status });
+        buckets[status].push({
+          offer,
+          bucket,
+          status,
+          optimistic: optimisticIds.has(offer.id),
+        });
       }
     }
     return buckets;
-  }, [query.data]);
+  }, [query.data, entries]);
 
   return {
     tracking: grouped.tracking,

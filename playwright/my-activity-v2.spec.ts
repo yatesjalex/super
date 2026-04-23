@@ -262,11 +262,14 @@ test.describe('My Activity v2 — live platform', () => {
   }) => {
     await page.goto('/earn/activity?scenario=mixed');
 
-    // Wait until the page is live before opening the console so at least one
-    // tRPC call (getActivityOfferPlacements) has landed in the histogram.
     await expect(page.getByRole('status', { name: /Realtime connection: Live/ })).toBeVisible({
       timeout: 10_000,
     });
+
+    // The initial payload is hydrated from SSR, so the client doesn't fetch
+    // getActivityOfferPlacements on mount. Click Refresh to force a
+    // client-side tRPC call so the latency histogram has something to show.
+    await page.getByRole('button', { name: 'Refresh' }).click();
 
     const dockbar = page.getByTestId('live-ops-dockbar');
     await expect(dockbar).toBeVisible();

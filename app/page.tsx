@@ -1,7 +1,6 @@
-import Link from 'next/link';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import Button from '@mui/material/Button';
+import { OpenMyActivityButton } from '@/features/landing/OpenMyActivityButton';
 
 export default function HomePage() {
   return (
@@ -31,9 +30,7 @@ export default function HomePage() {
       <Typography variant="body1" color="text.secondary" sx={{ maxWidth: 480 }}>
         Reward-clarity redesign for Super.com&rsquo;s Earn surface.
       </Typography>
-      <Button component={Link} href="/earn/activity" variant="contained" size="large">
-        Open My Activity
-      </Button>
+      <OpenMyActivityButton />
     </Box>
   );
 }
