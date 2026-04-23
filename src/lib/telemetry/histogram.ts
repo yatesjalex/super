@@ -14,6 +14,7 @@ export type LatencySummary = {
   n: number;
   p50: number;
   p95: number;
+  p99: number;
   last: number | null;
   max: number;
 };
@@ -25,7 +26,7 @@ const MAX_SAMPLES_PER_PROCEDURE = 200;
 export function summarize(samples: readonly number[]): LatencySummary {
   const n = samples.length;
   if (n === 0) {
-    return { n: 0, p50: 0, p95: 0, last: null, max: 0 };
+    return { n: 0, p50: 0, p95: 0, p99: 0, last: null, max: 0 };
   }
   const sorted = [...samples].sort((a, b) => a - b);
   const last = samples[samples.length - 1];
@@ -33,6 +34,7 @@ export function summarize(samples: readonly number[]): LatencySummary {
     n,
     p50: percentile(sorted, 0.5),
     p95: percentile(sorted, 0.95),
+    p99: percentile(sorted, 0.99),
     last,
     max: sorted[sorted.length - 1],
   };

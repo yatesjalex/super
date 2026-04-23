@@ -309,10 +309,10 @@ function LatencyPanel() {
     return Array.from(entries.entries()).map(([label, summary]) => ({ label, summary }));
   }, [snapshot]);
 
-  const maxP95 = useMemo(() => {
+  const maxP99 = useMemo(() => {
     let max = 1;
     for (const { summary } of rows) {
-      if (summary && summary.p95 > max) max = summary.p95;
+      if (summary && summary.p99 > max) max = summary.p99;
     }
     return max;
   }, [rows]);
@@ -324,7 +324,7 @@ function LatencyPanel() {
           key={label}
           label={label}
           summary={summary}
-          maxP95={maxP95}
+          maxP99={maxP99}
         />
       ))}
     </Box>
@@ -334,15 +334,16 @@ function LatencyPanel() {
 function LatencyRow({
   label,
   summary,
-  maxP95,
+  maxP99,
 }: {
   label: string;
   summary: LatencySummary | undefined;
-  maxP95: number;
+  maxP99: number;
 }) {
   const hasData = summary !== undefined && summary.n > 0;
-  const p50Width = hasData ? Math.max((summary.p50 / maxP95) * 100, 2) : 0;
-  const p95Width = hasData ? Math.max((summary.p95 / maxP95) * 100, 4) : 0;
+  const p50Width = hasData ? Math.max((summary.p50 / maxP99) * 100, 2) : 0;
+  const p95Width = hasData ? Math.max((summary.p95 / maxP99) * 100, 4) : 0;
+  const p99Width = hasData ? Math.max((summary.p99 / maxP99) * 100, 6) : 0;
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5 }}>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
@@ -363,12 +364,12 @@ function LatencyRow({
             color: 'rgba(148, 163, 184, 0.9)',
             fontVariantNumeric: 'tabular-nums',
             fontSize: 11,
-            minWidth: 200,
+            minWidth: 260,
           }}
           data-testid={`latency-row-${label}`}
         >
           {hasData
-            ? `n=${summary.n}  p50 ${formatMs(summary.p50)}  p95 ${formatMs(summary.p95)}`
+            ? `n=${summary.n}  p50 ${formatMs(summary.p50)}  p95 ${formatMs(summary.p95)}  p99 ${formatMs(summary.p99)}`
             : 'no samples'}
         </Typography>
       </Box>
@@ -387,8 +388,16 @@ function LatencyRow({
               sx={{
                 position: 'absolute',
                 inset: 0,
+                width: `${p99Width}%`,
+                bgcolor: 'rgba(56, 189, 248, 0.25)',
+              }}
+            />
+            <Box
+              sx={{
+                position: 'absolute',
+                inset: 0,
                 width: `${p95Width}%`,
-                bgcolor: 'rgba(56, 189, 248, 0.45)',
+                bgcolor: 'rgba(56, 189, 248, 0.5)',
               }}
             />
             <Box

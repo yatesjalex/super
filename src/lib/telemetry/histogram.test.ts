@@ -3,19 +3,20 @@ import { createLatencyStore, summarize } from './histogram';
 
 describe('summarize', () => {
   it('returns zeros for an empty sample array', () => {
-    expect(summarize([])).toEqual({ n: 0, p50: 0, p95: 0, last: null, max: 0 });
+    expect(summarize([])).toEqual({ n: 0, p50: 0, p95: 0, p99: 0, last: null, max: 0 });
   });
 
   it('returns the single value for a one-element array', () => {
-    expect(summarize([42])).toEqual({ n: 1, p50: 42, p95: 42, last: 42, max: 42 });
+    expect(summarize([42])).toEqual({ n: 1, p50: 42, p95: 42, p99: 42, last: 42, max: 42 });
   });
 
-  it('computes p50 and p95 across a range of samples', () => {
+  it('computes p50, p95, and p99 across a range of samples', () => {
     const samples = Array.from({ length: 100 }, (_, i) => i + 1);
     const result = summarize(samples);
     expect(result.n).toBe(100);
     expect(result.p50).toBeCloseTo(50.5, 5);
     expect(result.p95).toBeCloseTo(95.05, 5);
+    expect(result.p99).toBeCloseTo(99.01, 5);
     expect(result.max).toBe(100);
     expect(result.last).toBe(100);
   });

@@ -28,6 +28,7 @@ import type { ActivityOffer } from '@/features/earn/activity/lib/types';
 import { LiveOpsConsole } from '@/features/ops/LiveOpsConsole';
 import { track } from '@/lib/analytics';
 import { useActivitySubscription } from '@/lib/realtime/useActivitySubscription';
+import { useEventPolling } from '@/lib/realtime/useEventPolling';
 import { trpc } from '@/lib/trpc';
 
 function LoadingState() {
@@ -88,6 +89,7 @@ export default function MyActivityPage() {
     useActivityOfferPlacements();
   const { refresh, isRefreshing } = useRefreshActivity();
   const subscription = useActivitySubscription();
+  useEventPolling();
   const adminMode = useAdminMode();
 
   const allOffers = useMemo(
