@@ -137,11 +137,19 @@ export function useActivitySubscription(): ActivitySubscriptionState {
     const handleEvent = (event: ActivityEvent) => {
       applyToCache(event);
       const eventTime = Date.now();
-      setState((prev) => ({
-        ...prev,
-        lastEventAt: eventTime,
-        eventsReceived: prev.eventsReceived + 1,
-      }));
+      setState((prev) => {
+        const nextStatus: SubscriptionStatus =
+          prev.status === 'offline' ? 'offline' : 'open';
+        if (nextStatus !== lastStatus && currentRole === 'leader') {
+          lastStatus = nextStatus;
+        }
+        return {
+          ...prev,
+          status: nextStatus,
+          lastEventAt: eventTime,
+          eventsReceived: prev.eventsReceived + 1,
+        };
+      });
       if (channel && currentRole === 'leader') {
         const message: BroadcastMessage = { kind: 'event', event };
         channel.postMessage(message);
