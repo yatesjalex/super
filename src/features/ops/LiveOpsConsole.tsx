@@ -26,7 +26,7 @@ import { formatActor, formatEventSummary } from './formatEventSummary';
 import { isLiveOpsShortcut } from './liveOpsShortcut';
 
 const CONSOLE_HEIGHT = 320;
-const DOCKBAR_HEIGHT = 40;
+export const DOCKBAR_HEIGHT = 40;
 const SESSION_OPEN_KEY = 'super-ops-console-open';
 const VITAL_ORDER: VitalName[] = ['LCP', 'INP', 'CLS'];
 
@@ -573,3 +573,7 @@ function Stat({ rows }: { rows: { label: string; value: string }[] }) {
 }
 
 export { TAB_ORDER };
+
+// Margin to clear the always-visible Live Ops dockbar so other fixed-position
+// floating controls (e.g. PartnerSimulator) sit above it.
+export const FLOATING_BOTTOM_OFFSET = DOCKBAR_HEIGHT + 16;

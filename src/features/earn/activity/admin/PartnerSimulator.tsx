@@ -9,6 +9,7 @@ import MenuItem from '@mui/material/MenuItem';
 import Paper from '@mui/material/Paper';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
+import { FLOATING_BOTTOM_OFFSET } from '@/features/ops/LiveOpsConsole';
 import { track } from '@/lib/analytics';
 import type { PositionedOffer } from '../hooks/useActivityOfferPlacements';
 import {
@@ -163,7 +164,7 @@ export function PartnerSimulator({ offers }: Props) {
         sx={{
           position: 'fixed',
           right: 16,
-          bottom: 16,
+          bottom: FLOATING_BOTTOM_OFFSET,
           zIndex: 1200,
         }}
       >
@@ -193,7 +194,7 @@ export function PartnerSimulator({ offers }: Props) {
       sx={{
         position: 'fixed',
         right: 16,
-        bottom: 16,
+        bottom: FLOATING_BOTTOM_OFFSET,
         zIndex: 1200,
         width: 360,
         maxWidth: 'calc(100vw - 32px)',
