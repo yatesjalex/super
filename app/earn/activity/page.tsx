@@ -99,7 +99,12 @@ export default function MyActivityPage() {
   const [comingSoonFeature, setComingSoonFeature] = useState<string | null>(null);
   const [investigationOffer, setInvestigationOffer] = useState<ActivityOffer | null>(null);
 
-  const simulatePartnerWebhook = trpc.deals.simulatePartnerWebhook.useMutation();
+  const simulatePartnerWebhook = trpc.deals.simulatePartnerWebhook.useMutation({
+    // Close the drawer only once the server has processed the webhook. Without
+    // this the drawer slams shut while the mutation is mid-flight and the
+    // card visibly morphs a beat later — the user can miss cause-and-effect.
+    onSettled: () => setInvestigationOffer(null),
+  });
 
   const openComingSoon = useCallback((feature: string) => {
     setComingSoonFeature(feature);
@@ -175,6 +180,8 @@ export default function MyActivityPage() {
         action,
       });
       if (action === 'recheck_attribution') {
+        // Drawer stays open until onSettled fires (see mutation config); the
+        // disabled button + spinner gives visible feedback in the meantime.
         simulatePartnerWebhook.mutate({
           partner_slug: offer.partner_slug,
           event_name: 'attribution_verified',
@@ -183,8 +190,8 @@ export default function MyActivityPage() {
         });
       } else {
         openComingSoon('Contact support');
+        setInvestigationOffer(null);
       }
-      setInvestigationOffer(null);
     },
     [simulatePartnerWebhook, openComingSoon],
   );
@@ -357,6 +364,7 @@ export default function MyActivityPage() {
           open={investigationOffer !== null}
           onClose={handleInvestigationClose}
           onRecommendedAction={handleInvestigationRecommendedAction}
+          recommendedActionPending={simulatePartnerWebhook.isPending}
         />
       </Box>
 

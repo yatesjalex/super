@@ -37,6 +37,9 @@ type Props = {
   open: boolean;
   onClose: () => void;
   onRecommendedAction?: (offer: ActivityOffer, action: InvestigationRecommendedAction) => void;
+  // True while a recommended-action mutation is in flight. Drawer keeps the
+  // button disabled and shows a spinner so the user gets clear feedback.
+  recommendedActionPending?: boolean;
 };
 
 export function InvestigationDrawer({
@@ -44,6 +47,7 @@ export function InvestigationDrawer({
   open,
   onClose,
   onRecommendedAction,
+  recommendedActionPending = false,
 }: Props) {
   const theme = useTheme();
   const offerId = offer?.id ?? null;
@@ -220,10 +224,18 @@ export function InvestigationDrawer({
                   <Button
                     variant="contained"
                     onClick={handleRecommendedClick}
+                    disabled={recommendedActionPending}
+                    startIcon={
+                      recommendedActionPending ? (
+                        <CircularProgress size={14} color="inherit" />
+                      ) : undefined
+                    }
                     sx={{ alignSelf: 'flex-start' }}
                   >
                     {recommendation.action === 'recheck_attribution'
-                      ? 'Re-check attribution'
+                      ? recommendedActionPending
+                        ? 'Re-checking…'
+                        : 'Re-check attribution'
                       : 'Contact support'}
                   </Button>
                 )}
