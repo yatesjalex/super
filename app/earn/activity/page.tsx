@@ -169,20 +169,24 @@ export default function MyActivityPage() {
   }, []);
 
   const handleInvestigationRecommendedAction = useCallback(
-    (offer: ActivityOffer, action: 'recheck_attribution') => {
+    (offer: ActivityOffer, action: 'recheck_attribution' | 'contact_support') => {
       track('my_activity_investigation_action_clicked', {
         offer_id: offer.id,
         action,
       });
-      simulatePartnerWebhook.mutate({
-        partner_slug: offer.partner_slug,
-        event_name: 'attribution_verified',
-        offer_id: offer.id,
-        idempotency_key: `investigation-${offer.id}-${Date.now()}`,
-      });
+      if (action === 'recheck_attribution') {
+        simulatePartnerWebhook.mutate({
+          partner_slug: offer.partner_slug,
+          event_name: 'attribution_verified',
+          offer_id: offer.id,
+          idempotency_key: `investigation-${offer.id}-${Date.now()}`,
+        });
+      } else {
+        openComingSoon('Contact support');
+      }
       setInvestigationOffer(null);
     },
-    [simulatePartnerWebhook],
+    [simulatePartnerWebhook, openComingSoon],
   );
 
   const handleCardClick = useCallback(

@@ -30,11 +30,13 @@ function labelForTool(name: string): string {
   return TOOL_LABELS[name] ?? name;
 }
 
+export type InvestigationRecommendedAction = 'recheck_attribution' | 'contact_support';
+
 type Props = {
   offer: ActivityOffer | null;
   open: boolean;
   onClose: () => void;
-  onRecommendedAction?: (offer: ActivityOffer, action: 'recheck_attribution') => void;
+  onRecommendedAction?: (offer: ActivityOffer, action: InvestigationRecommendedAction) => void;
 };
 
 export function InvestigationDrawer({
@@ -81,8 +83,11 @@ export function InvestigationDrawer({
 
   const handleRecommendedClick = useCallback(() => {
     if (!offer || !recommendation) return;
-    if (recommendation.action === 'recheck_attribution') {
-      onRecommendedAction?.(offer, 'recheck_attribution');
+    if (
+      recommendation.action === 'recheck_attribution' ||
+      recommendation.action === 'contact_support'
+    ) {
+      onRecommendedAction?.(offer, recommendation.action);
     }
   }, [offer, recommendation, onRecommendedAction]);
 
@@ -210,15 +215,19 @@ export function InvestigationDrawer({
               <Typography variant="body2" sx={{ color: 'text.primary' }}>
                 {recommendation.label}
               </Typography>
-              {recommendation.action === 'recheck_attribution' && onRecommendedAction && (
-                <Button
-                  variant="contained"
-                  onClick={handleRecommendedClick}
-                  sx={{ alignSelf: 'flex-start' }}
-                >
-                  Re-check attribution
-                </Button>
-              )}
+              {(recommendation.action === 'recheck_attribution' ||
+                recommendation.action === 'contact_support') &&
+                onRecommendedAction && (
+                  <Button
+                    variant="contained"
+                    onClick={handleRecommendedClick}
+                    sx={{ alignSelf: 'flex-start' }}
+                  >
+                    {recommendation.action === 'recheck_attribution'
+                      ? 'Re-check attribution'
+                      : 'Contact support'}
+                  </Button>
+                )}
             </Box>
           )}
 
