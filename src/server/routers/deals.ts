@@ -21,6 +21,7 @@ import type {
   OfferSnapshot,
   ScenarioKey,
 } from '../events/types';
+import { PARTNER_EVENT_NAMES } from '../webhooks/translate';
 
 const eventSchema = z.object({
   id: z.string(),
@@ -101,7 +102,7 @@ const store = new Map<string, OfferSnapshot>();
 const SEED_ACTOR: Actor = { kind: 'system' };
 const USER_ACTOR: Actor = { kind: 'user', id: 'demo-user' };
 
-function reprojectOffer(offerId: string): OfferSnapshot | null {
+export function reprojectOffer(offerId: string): OfferSnapshot | null {
   const events = getEventsForOffer(offerId);
   const snapshot = projectOfferFromEvents(events);
   if (snapshot) {
@@ -110,6 +111,10 @@ function reprojectOffer(offerId: string): OfferSnapshot | null {
     store.delete(offerId);
   }
   return snapshot;
+}
+
+export function getOfferSnapshot(offerId: string): OfferSnapshot | null {
+  return store.get(offerId) ?? null;
 }
 
 export function __resetActivityStore(): void {
@@ -383,5 +388,44 @@ export const dealsRouter = router({
       });
       reprojectOffer(input.id);
       return { data: { id: input.id, deleted: true } };
+    }),
+
+  simulatePartnerWebhook: publicProcedure
+    .input(
+      z.object({
+        partner_slug: z.string().min(1),
+        event_name: z.enum(PARTNER_EVENT_NAMES),
+        offer_id: z.string().min(1),
+        event_id: z.string().min(1).optional(),
+        idempotency_key: z.string().min(1),
+      }),
+    )
+    .output(
+      z.object({
+        data: z.object({
+          event_seq: z.number(),
+          duplicate: z.boolean(),
+        }),
+      }),
+    )
+    .mutation(async ({ input }) => {
+      const { processPartnerWebhook } = await import('../webhooks/process');
+      const result = processPartnerWebhook(input);
+      switch (result.kind) {
+        case 'ok':
+          return { data: { event_seq: result.event_seq, duplicate: false } };
+        case 'duplicate':
+          return { data: { event_seq: result.event_seq, duplicate: true } };
+        case 'offer_not_found':
+          throw new TRPCError({
+            code: 'NOT_FOUND',
+            message: `No activity offer placement found with id "${input.offer_id}"`,
+          });
+        case 'invalid':
+          throw new TRPCError({
+            code: 'BAD_REQUEST',
+            message: result.reason,
+          });
+      }
     }),
 });
