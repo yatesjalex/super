@@ -1,5 +1,6 @@
 import { appendEvent } from '../events/log';
 import { getOfferSnapshot, reprojectOffer } from '../routers/deals';
+import type { ActivityEvent } from '../events/types';
 import {
   checkIdempotency,
   compositeKey,
@@ -12,7 +13,7 @@ import {
 } from './translate';
 
 export type ProcessResult =
-  | { kind: 'ok'; event_seq: number; audit_at: string }
+  | { kind: 'ok'; event_seq: number; audit_at: string; events: ActivityEvent[] }
   | { kind: 'duplicate'; event_seq: number }
   | { kind: 'offer_not_found' }
   | { kind: 'invalid'; reason: string };
@@ -39,13 +40,20 @@ export function processPartnerWebhook(payload: PartnerWebhookPayload): ProcessRe
     throw err;
   }
 
+  const appended: ActivityEvent[] = [];
   const auditEvent = appendEvent(translated.audit);
+  appended.push(auditEvent);
   for (const effect of translated.effects) {
-    appendEvent(effect);
+    appended.push(appendEvent(effect));
   }
   reprojectOffer(payload.offer_id);
 
   markIdempotent(key, { seq: auditEvent.seq, at: auditEvent.at });
 
-  return { kind: 'ok', event_seq: auditEvent.seq, audit_at: auditEvent.at };
+  return {
+    kind: 'ok',
+    event_seq: auditEvent.seq,
+    audit_at: auditEvent.at,
+    events: appended,
+  };
 }

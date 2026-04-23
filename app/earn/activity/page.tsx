@@ -26,8 +26,10 @@ import type { ActivityStatus } from '@/features/earn/activity/lib/deriveActivity
 import { deriveActivityTotals } from '@/features/earn/activity/lib/deriveActivityTotals';
 import type { ActivityOffer } from '@/features/earn/activity/lib/types';
 import { LiveOpsConsole } from '@/features/ops/LiveOpsConsole';
+import type { ActivityEvent } from '@/server/events/types';
 import { track } from '@/lib/analytics';
 import { useActivitySubscription } from '@/lib/realtime/useActivitySubscription';
+import { useApplyServerEvents } from '@/lib/realtime/useApplyServerEvents';
 import { useEventPolling } from '@/lib/realtime/useEventPolling';
 import { trpc } from '@/lib/trpc';
 
@@ -103,6 +105,7 @@ export default function MyActivityPage() {
   const [investigationOffer, setInvestigationOffer] = useState<ActivityOffer | null>(null);
 
   const simulatePartnerWebhook = trpc.deals.simulatePartnerWebhook.useMutation();
+  const applyServerEvents = useApplyServerEvents();
 
   const openComingSoon = useCallback((feature: string) => {
     setComingSoonFeature(feature);
@@ -177,15 +180,20 @@ export default function MyActivityPage() {
         offer_id: offer.id,
         action,
       });
-      simulatePartnerWebhook.mutate({
-        partner_slug: offer.partner_slug,
-        event_name: 'attribution_verified',
-        offer_id: offer.id,
-        idempotency_key: `investigation-${offer.id}-${Date.now()}`,
-      });
+      simulatePartnerWebhook.mutate(
+        {
+          partner_slug: offer.partner_slug,
+          event_name: 'attribution_verified',
+          offer_id: offer.id,
+          idempotency_key: `investigation-${offer.id}-${Date.now()}`,
+        },
+        {
+          onSuccess: ({ data }) => applyServerEvents(data.events as ActivityEvent[]),
+        },
+      );
       setInvestigationOffer(null);
     },
-    [simulatePartnerWebhook],
+    [applyServerEvents, simulatePartnerWebhook],
   );
 
   const handleCardClick = useCallback(

@@ -11,6 +11,8 @@ import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import { FLOATING_BOTTOM_OFFSET } from '@/features/ops/LiveOpsConsole';
 import { track } from '@/lib/analytics';
+import { useApplyServerEvents } from '@/lib/realtime/useApplyServerEvents';
+import type { ActivityEvent } from '@/server/events/types';
 import type { PositionedOffer } from '../hooks/useActivityOfferPlacements';
 import {
   DEMO_PARTNER_SECRET,
@@ -54,6 +56,7 @@ export function PartnerSimulator({ offers }: Props) {
   const [eventId, setEventId] = useState<string>('');
   const [isFiring, setIsFiring] = useState(false);
   const [history, setHistory] = useState<FireRecord[]>([]);
+  const applyServerEvents = useApplyServerEvents();
 
   const selectedOffer = useMemo(
     () => offers.find((positioned) => positioned.offer.id === offerId) ?? null,
@@ -103,7 +106,7 @@ export function PartnerSimulator({ offers }: Props) {
         body,
       });
       const json = (await response.json()) as
-        | { event_seq: number; duplicate: boolean }
+        | { event_seq: number; duplicate: boolean; events?: ActivityEvent[] }
         | { error: string; reason?: string };
 
       track('my_activity_partner_webhook_fired', {
@@ -113,6 +116,9 @@ export function PartnerSimulator({ offers }: Props) {
       });
 
       if (response.ok && 'event_seq' in json) {
+        if (json.events && json.events.length > 0) {
+          applyServerEvents(json.events);
+        }
         setHistory((prev) => [
           {
             id: idempotencyKey,
@@ -156,7 +162,7 @@ export function PartnerSimulator({ offers }: Props) {
     } finally {
       setIsFiring(false);
     }
-  }, [eventId, eventName, requiresEventId, selectedOffer]);
+  }, [applyServerEvents, eventId, eventName, requiresEventId, selectedOffer]);
 
   if (!open) {
     return (

@@ -1,0 +1,54 @@
+- main [ref=e2]:
+  - generic [ref=e3]:
+    - tablist [ref=e4]:
+      - tab "For you" [ref=e5] [cursor=pointer]:
+        - img [ref=e6]
+        - text: For you
+      - tab "My Activity" [selected] [ref=e8] [cursor=pointer]:
+        - img [ref=e9]
+        - text: My Activity
+      - tab "Offers" [ref=e12] [cursor=pointer]:
+        - img [ref=e13]
+        - text: Offers
+    - region "My Activity summary" [ref=e18]:
+      - generic [ref=e21]:
+        - generic [ref=e22]:
+          - generic [ref=e23]: My Activity
+          - generic [ref=e25]: $0.00
+          - paragraph [ref=e26]: Lifetime rewards earned · 0 completed offers
+          - generic [ref=e27]:
+            - button "Redeem rewards" [ref=e28] [cursor=pointer]
+            - button "View history" [ref=e29] [cursor=pointer]
+        - generic [ref=e30]:
+          - generic [ref=e31]:
+            - img [ref=e32]
+            - generic [ref=e35]:
+              - generic [ref=e36]: 0%
+              - generic [ref=e37]: Earned
+          - generic [ref=e38]:
+            - generic [ref=e39]:
+              - generic [ref=e40]: Pending
+              - generic [ref=e43]: $0.00
+            - generic [ref=e44]:
+              - generic [ref=e45]: Potential
+              - generic [ref=e48]: $0
+            - generic [ref=e49]:
+              - generic [ref=e50]: Active offers
+              - generic [ref=e51]: "0"
+    - generic [ref=e52]:
+      - generic [ref=e53]:
+        - generic [ref=e54]:
+          - heading "My Activity" [level=1] [ref=e55]
+          - 'status "Realtime connection: Connecting…" [ref=e56]':
+            - generic [ref=e58]: Connecting…
+        - paragraph [ref=e59]:
+          - generic [ref=e61]: Last updated Just now
+          - text: · Rewards pay out as partners confirm your activity
+      - button "Refresh" [ref=e62] [cursor=pointer]:
+        - img [ref=e64]
+        - text: Refresh
+    - generic [ref=e70]: Loading activity
+  - button "Open live ops console" [ref=e74] [cursor=pointer]:
+    - generic [ref=e76]: Live Ops
+    - generic [ref=e77]: 0 events
+    - generic [ref=e78]: Cmd+Shift+D

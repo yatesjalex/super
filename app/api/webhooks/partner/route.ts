@@ -46,12 +46,12 @@ export async function POST(request: NextRequest) {
   switch (result.kind) {
     case 'ok':
       return NextResponse.json(
-        { event_seq: result.event_seq, duplicate: false },
+        { event_seq: result.event_seq, duplicate: false, events: result.events },
         { status: 202 },
       );
     case 'duplicate':
       return NextResponse.json(
-        { event_seq: result.event_seq, duplicate: true },
+        { event_seq: result.event_seq, duplicate: true, events: [] },
         { status: 200 },
       );
     case 'offer_not_found':
