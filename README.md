@@ -9,13 +9,18 @@ reward is in, when it was last checked, and what to do if it's stuck** — using
 four-status model (`Tracking → In Progress → Rewarded → Needs Attention`) on top of the
 same `deals.getActivityOfferPlacements` tRPC contract Super serves in production.
 
-**New here? Open this URL first.** It's the one-stop tour — every v2 feature is reachable
-from it:
+---
 
-> **[`/earn/activity?scenario=mixed&admin=1`](http://localhost:3000/earn/activity?scenario=mixed&admin=1)**
+## Live demo
+
+**The app is deployed at [superalexyates.com](https://superalexyates.com).** You don't need to run anything locally to explore it — just open the link below and every v2 feature is reachable from it:
+
+> **[`superalexyates.com/earn/activity?scenario=mixed&admin=1`](https://superalexyates.com/earn/activity?scenario=mixed&admin=1)**
 
 That combination loads one card per status **and** unlocks the admin tools for testing
 SSE, partner webhooks, and the Investigation Agent. See [Admin flow](#admin-flow--how-to-test-sse-webhooks-and-the-agent) below.
+
+**Want to run it locally instead?** Follow the Quickstart below.
 
 ---
 
@@ -58,7 +63,7 @@ Append `&admin=1` to any of them to unlock the admin tools.
 Add **`&admin=1`** to any scenario URL. The flag is read client-side by [`useAdminMode`](src/features/earn/activity/admin/useAdminMode.ts)
 and is gated against production by default. The canonical entry point:
 
-> **[`/earn/activity?scenario=mixed&admin=1`](http://localhost:3000/earn/activity?scenario=mixed&admin=1)**
+> **[`superalexyates.com/earn/activity?scenario=mixed&admin=1`](https://superalexyates.com/earn/activity?scenario=mixed&admin=1)**
 
 This URL is **the fastest way to exercise every v2 pillar** in under five minutes.
 
@@ -116,7 +121,7 @@ This exact flow is a Playwright regression in [`playwright/my-activity-v2.spec.t
 
 ### 5. Run the Investigation Agent (2–3m)
 
-Switch to **[`?scenario=needs-attention&admin=1`](http://localhost:3000/earn/activity?scenario=needs-attention&admin=1)**
+Switch to **[`?scenario=needs-attention&admin=1`](https://superalexyates.com/earn/activity?scenario=needs-attention&admin=1)**
 for stuck offers guaranteed to trigger a recommendation.
 
 1. On the **Hulu+ Live TV** card, click the small **`Why is this stuck?`** link.
