@@ -24,15 +24,17 @@ export function ProgressRing({
   const rafRef = useRef<number | null>(null);
 
   useEffect(() => {
-    const start = performance.now();
     const target = Math.max(0, Math.min(100, percent));
+    const start = performance.now();
 
-    const tick = (now: number) => {
-      // Clamp both ends: jsdom's requestAnimationFrame timestamp and the
-      // `performance.now()` captured above can come from slightly different
-      // clock origins, so the first frame can land with `now < start` under
-      // CI jitter. Without the lower clamp, cubic easing on a negative `t`
-      // renders wildly negative percentages before the animation settles.
+    // Sample the clock inside the tick instead of trusting the RAF-provided
+    // `now`. jsdom's RAF timestamp can come from a different clock origin
+    // than `performance.now()`, so mixing the two yields either a negative
+    // `t` (renders wild negatives) or a `t` that never advances past 0
+    // (stuck at 0%). Reading `performance.now()` on every tick guarantees a
+    // monotonic, same-origin delta. Clamp is defence in depth.
+    const tick = () => {
+      const now = performance.now();
       const t = Math.max(0, Math.min(1, (now - start) / duration));
       const eased = 1 - Math.pow(1 - t, 3);
       setAnimated(target * eased);
