@@ -27,7 +27,10 @@ export type InvestigationStreamEvent =
   | { kind: 'error'; message: string };
 
 const MAX_ITERATIONS = 6;
-const MAX_TOKENS = 4096;
+// Short answers only — the system prompt constrains output to 2-3 sentences,
+// so this is a safety ceiling, not a target. Keeping it tight forces the
+// model to stay concise and shaves latency.
+const MAX_TOKENS = 512;
 
 // Derive a recommended action from the final markdown answer. We prefer
 // 'recheck_attribution' because it has an associated webhook we can fire
@@ -167,10 +170,11 @@ async function* runLiveInvestigation(
   ];
 
   for (let iteration = 0; iteration < MAX_ITERATIONS; iteration++) {
+    // No thinking config — Haiku 4.5 doesn't support adaptive/extended
+    // thinking, and for a 2-sentence answer it would only add latency.
     const stream = client.messages.stream({
       model: INVESTIGATION_MODEL,
       max_tokens: MAX_TOKENS,
-      thinking: { type: 'adaptive' },
       system: [
         {
           type: 'text',
@@ -240,24 +244,15 @@ async function* runLiveInvestigation(
   }
 }
 
-// Demo-mode simulator. Mirrors the live flow shape — two tool calls, thinking
-// chunks, streamed markdown answer — so the UI behaves identically whether or
-// not ANTHROPIC_API_KEY is set. Used in tests and as the preview-URL fallback.
+// Demo-mode simulator. Mirrors the live flow shape — two tool calls and a
+// short streamed answer — so the UI behaves identically whether or not
+// ANTHROPIC_API_KEY is set. Used in tests and as the preview-URL fallback.
 async function* runDemoInvestigation(
   offerId: string,
   partnerSlug: string,
 ): AsyncGenerator<InvestigationStreamEvent, void, void> {
   const eventsCallId = 'toolu_demo_events';
   const partnerCallId = 'toolu_demo_partner';
-
-  const thinking = [
-    'Pulling the event log for this offer to anchor what actually happened.\n',
-    'Offer status looks pending. I want to see what the partner is reporting before making a call.\n',
-  ];
-  for (const chunk of thinking) {
-    yield { kind: 'thinking_delta', text: chunk };
-    await sleep(20);
-  }
 
   yield {
     kind: 'tool_use',
@@ -273,9 +268,6 @@ async function* runDemoInvestigation(
     output: eventsOutput,
     is_error: !eventsResult.ok,
   };
-
-  yield { kind: 'thinking_delta', text: 'Now checking partner attribution status.\n' };
-  await sleep(20);
 
   yield {
     kind: 'tool_use',
@@ -300,25 +292,13 @@ async function* runDemoInvestigation(
   const known = extractKnownIssues(partnerOutput);
   const hasLag = known.includes('ios_attribution_lag_24h');
 
-  const paragraphs = hasLag
-    ? [
-        `This offer is stuck because the partner hasn't confirmed attribution yet. ${partnerSlug} currently reports a known issue flagged \`ios_attribution_lag_24h\` — iOS attribution is typically delayed by up to 24 hours on this partner's SDK.\n\n`,
-        'The event log shows the offer moved to RETRY after the initial check; nothing malicious is happening, the partner is just catching up.\n\n',
-        '## Recommended next step\n',
-        'Re-check attribution now — the partner has almost certainly caught up and the re-check will flip this back to In Progress.\n',
-      ]
-    : [
-        `The offer has been stuck in its current state for a while, and ${partnerSlug} reports no known issues.\n\n`,
-        "Based on the event log, nothing has happened in the last few cycles, so a manual re-check is the cheapest next step.\n\n",
-        '## Recommended next step\n',
-        'Re-check attribution — if that still fails, contact support with the offer id.\n',
-      ];
+  const answer = hasLag
+    ? `This offer is stuck because ${partnerSlug} has a documented iOS attribution lag (\`ios_attribution_lag_24h\`) — they haven't sent us a confirmation within the normal window. The event log shows no attribution events since creation, so the partner is almost certainly caught up by now. Re-check attribution.`
+    : `The event log shows the offer sitting idle and ${partnerSlug} reports no known issues on their end. Nothing on our side is blocking progress, so this needs a human to take a closer look. Contact support.`;
 
-  for (const para of paragraphs) {
-    for (const chunk of chunkText(para, 24)) {
-      yield { kind: 'text_delta', text: chunk };
-      await sleep(12);
-    }
+  for (const chunk of chunkText(answer, 24)) {
+    yield { kind: 'text_delta', text: chunk };
+    await sleep(12);
   }
 }
 
