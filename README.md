@@ -1,5 +1,7 @@
 # My Activity — reward-clarity demo
 
+[![CI](https://github.com/yatesjalex/super/actions/workflows/ci.yml/badge.svg)](https://github.com/yatesjalex/super/actions/workflows/ci.yml)
+
 A Next.js 15 reimagining of [super.com/earn/activity](https://www.super.com/earn/activity).
 Today the page tells you something is happening; this demo tells you **what state every reward is in,
 when it was last checked, and what to do if something looks wrong** — using a closed
@@ -65,10 +67,15 @@ one repo.
 
 ```bash
 pnpm typecheck                 # tsc --noEmit
-pnpm test                      # vitest run (60 unit tests)
-pnpm exec playwright test      # 3 smokes against pnpm dev
+pnpm test                      # vitest run
+pnpm exec playwright test      # v1 smokes + v2 SSE / Investigation / resume specs
 pnpm build                     # next build
 ```
+
+GitHub Actions runs all four gates on every `push` and `pull_request` — see
+[`.github/workflows/ci.yml`](.github/workflows/ci.yml). The workflow forces
+`ANTHROPIC_API_KEY=""` so the Investigation Agent runs in deterministic
+demoMode; live Anthropic calls are exercised via mocked unit tests.
 
 ## Deploy (Vercel)
 

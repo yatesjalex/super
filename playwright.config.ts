@@ -26,5 +26,10 @@ export default defineConfig({
     timeout: 120_000,
     stdout: 'ignore',
     stderr: 'pipe',
+    env: {
+      // Force Investigation Agent into demoMode for deterministic specs. The
+      // live Anthropic path is exercised by unit tests with a mocked client.
+      ANTHROPIC_API_KEY: '',
+    },
   },
 });
