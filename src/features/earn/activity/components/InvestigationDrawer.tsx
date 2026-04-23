@@ -77,7 +77,6 @@ export function InvestigationDrawer({
         pending: false,
       }))
     : investigation.toolCalls;
-  const demoMode = cachedQuery.data?.demo_mode === true || investigation.mode === 'demo';
 
   const displayAnswer = useMemo(() => stripRecommendedSection(answer), [answer]);
 
@@ -228,24 +227,6 @@ export function InvestigationDrawer({
                       : 'Contact support'}
                   </Button>
                 )}
-            </Box>
-          )}
-
-          {demoMode && (
-            <Box
-              sx={{
-                px: 3,
-                py: 1,
-                borderTop: `1px solid ${theme.palette.divider}`,
-                backgroundColor: theme.palette.surface.muted,
-              }}
-            >
-              <Typography
-                variant="caption"
-                sx={{ color: 'text.secondary', fontStyle: 'italic' }}
-              >
-                Demo mode — set <code>ANTHROPIC_API_KEY</code> to run real investigations.
-              </Typography>
             </Box>
           )}
         </Box>
