@@ -4,7 +4,7 @@
 Simulator on `superalexyates.com`. First fire does nothing visible; second
 fire moves the card into Needs Attention.
 
-**Evidence:** [`2026-04-23-partner-webhook-double-fire.har`](./2026-04-23-partner-webhook-double-fire.har)
+**Evidence:** HAR captured off-repo; the key request/response entries are inlined in the table below.
 
 ## TL;DR
 
@@ -55,5 +55,5 @@ at `seq=15`, matching where #3's instance left off, not where #4's did
 Always emit the canonical `_bucket` in `attribution_verified`,
 `attribution_failed`, and `reward_paid` patches. When server and client agree
 the write is a no-op; when they disagree it self-heals the client view.
-Regression covered in [`translate.test.ts`](../../src/server/webhooks/translate.test.ts)
-under `cross-instance drift regression`.
+Regression covered in `src/server/webhooks/translate.test.ts` under
+`cross-instance drift regression`.
