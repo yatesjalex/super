@@ -289,6 +289,26 @@ export default function MyActivityPage() {
           </Alert>
         )}
 
+        {subscription.status === 'offline' && (
+          <Box
+            role="status"
+            aria-live="polite"
+            sx={{
+              mb: 3,
+              px: 2,
+              py: 1.25,
+              borderRadius: 2,
+              backgroundColor: 'rgba(100, 116, 139, 0.08)',
+              border: '1px solid rgba(100, 116, 139, 0.18)',
+              color: '#475569',
+              fontSize: 13,
+              lineHeight: 1.5,
+            }}
+          >
+            Working offline \u2014 changes will sync when you reconnect.
+          </Box>
+        )}
+
         {needsAttention.length > 0 && (
           <NeedsAttentionStrip
             count={needsAttention.length}
