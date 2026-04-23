@@ -1,6 +1,7 @@
 # My Activity — reward-clarity demo
 
 [![CI](https://github.com/yatesjalex/super/actions/workflows/ci.yml/badge.svg)](https://github.com/yatesjalex/super/actions/workflows/ci.yml)
+[![Bugbot](https://img.shields.io/badge/bugbot-enabled-blue)](https://bugbot.io)
 
 A Next.js 15 reimagining of [super.com/earn/activity](https://www.super.com/earn/activity).
 The live page tells you *something* is happening; this demo tells you **what state every
@@ -374,6 +375,8 @@ Traces upload on failure.
 Full rationale and locks in [CLAUDE.md §3](CLAUDE.md) and [docs/super-architecture.md](docs/super-architecture.md).
 
 ---
+
+[Bugbot](https://bugbot.io) is also wired into CI and automatically reviews PRs for regressions and bugs.
 
 ## Deploy (Vercel)
 
