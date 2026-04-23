@@ -1,6 +1,7 @@
 # My Activity — reward-clarity demo
 
 [![CI](https://github.com/yatesjalex/super/actions/workflows/ci.yml/badge.svg)](https://github.com/yatesjalex/super/actions/workflows/ci.yml)
+[![Bugbot](https://img.shields.io/badge/bugbot-enabled-blue)](https://bugbot.io)
 
 A Next.js 15 reimagining of [super.com/earn/activity](https://www.super.com/earn/activity).
 Today the page tells you something is happening; this demo tells you **what state every reward is in,
@@ -100,6 +101,8 @@ GitHub Actions runs all four gates on every `push` and `pull_request` — see
 [`.github/workflows/ci.yml`](.github/workflows/ci.yml). The workflow forces
 `ANTHROPIC_API_KEY=""` so the Investigation Agent runs in deterministic
 demoMode; live Anthropic calls are exercised via mocked unit tests.
+
+[Bugbot](https://bugbot.io) is also wired into CI and automatically reviews PRs for regressions and bugs.
 
 ## Deploy (Vercel)
 
