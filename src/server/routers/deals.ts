@@ -494,6 +494,7 @@ export const dealsRouter = router({
         data: z.object({
           event_seq: z.number(),
           duplicate: z.boolean(),
+          events: z.array(activityEventSchema),
         }),
       }),
     )
@@ -502,9 +503,21 @@ export const dealsRouter = router({
       const result = processPartnerWebhook(input);
       switch (result.kind) {
         case 'ok':
-          return { data: { event_seq: result.event_seq, duplicate: false } };
+          return {
+            data: {
+              event_seq: result.event_seq,
+              duplicate: false,
+              events: result.events,
+            },
+          };
         case 'duplicate':
-          return { data: { event_seq: result.event_seq, duplicate: true } };
+          return {
+            data: {
+              event_seq: result.event_seq,
+              duplicate: true,
+              events: [],
+            },
+          };
         case 'offer_not_found':
           throw new TRPCError({
             code: 'NOT_FOUND',

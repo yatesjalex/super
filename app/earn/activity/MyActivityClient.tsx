@@ -53,9 +53,13 @@ import { useRefreshActivity } from '@/features/earn/activity/hooks/useRefreshAct
 import type { ActivityStatus } from '@/features/earn/activity/lib/deriveActivityStatus';
 import { deriveActivityTotals } from '@/features/earn/activity/lib/deriveActivityTotals';
 import type { ActivityOffer } from '@/features/earn/activity/lib/types';
+import { LiveOpsConsole } from '@/features/ops/LiveOpsConsole';
 import { track } from '@/lib/analytics';
 import { getOptimisticStore } from '@/lib/realtime/optimisticStore';
 import { useActivitySubscription } from '@/lib/realtime/useActivitySubscription';
+import { useApplyServerEvents } from '@/lib/realtime/useApplyServerEvents';
+import { useEventPolling } from '@/lib/realtime/useEventPolling';
+import type { ActivityEvent } from '@/server/events/types';
 import { trpc } from '@/lib/trpc';
 
 function LoadingState() {
@@ -116,6 +120,7 @@ export default function MyActivityClient() {
     useActivityOfferPlacements();
   const { refresh, isRefreshing } = useRefreshActivity();
   const subscription = useActivitySubscription();
+  useEventPolling();
   const adminMode = useAdminMode();
 
   const allOffers = useMemo(
@@ -136,7 +141,13 @@ export default function MyActivityClient() {
   const [comingSoonFeature, setComingSoonFeature] = useState<string | null>(null);
   const [investigationOffer, setInvestigationOffer] = useState<ActivityOffer | null>(null);
 
+  const applyServerEvents = useApplyServerEvents();
   const simulatePartnerWebhook = trpc.deals.simulatePartnerWebhook.useMutation({
+    // Apply the events the server just appended directly to the cache. On
+    // Vercel the webhook Lambda, SSE Lambda, and tRPC Lambda can be different
+    // instances, so relying on SSE/polling to echo back is unreliable — the
+    // response-carried events are the authoritative path.
+    onSuccess: ({ data }) => applyServerEvents(data.events as ActivityEvent[]),
     // Close the drawer only once the server has processed the webhook. Without
     // this the drawer slams shut while the mutation is mid-flight and the
     // card visibly morphs a beat later — the user can miss cause-and-effect.
@@ -454,6 +465,8 @@ export default function MyActivityClient() {
       </Box>
 
       {adminMode && <PartnerSimulator offers={allOffers} />}
+
+      <LiveOpsConsole subscription={subscription} />
     </Box>
   );
 }

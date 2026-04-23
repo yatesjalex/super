@@ -256,4 +256,36 @@ test.describe('My Activity v2 — live platform', () => {
     const payloads = activityFrames.map((f) => JSON.parse(f.data) as { kind: string });
     expect(payloads.some((p) => p.kind === 'partner_webhook_received')).toBe(true);
   });
+
+  test('Live Ops Console opens on Cmd+Shift+D and records tRPC latency', async ({
+    page,
+  }) => {
+    await page.goto('/earn/activity?scenario=mixed');
+
+    await expect(page.getByRole('status', { name: /Realtime connection: Live/ })).toBeVisible({
+      timeout: 10_000,
+    });
+
+    // The initial payload is hydrated from SSR, so the client doesn't fetch
+    // getActivityOfferPlacements on mount. Click Refresh to force a
+    // client-side tRPC call so the latency histogram has something to show.
+    await page.getByRole('button', { name: 'Refresh' }).click();
+
+    const dockbar = page.getByTestId('live-ops-dockbar');
+    await expect(dockbar).toBeVisible();
+
+    const shortcutKey = process.platform === 'darwin' ? 'Meta+Shift+D' : 'Control+Shift+D';
+    await page.keyboard.press(shortcutKey);
+
+    const consolePanel = page.getByTestId('live-ops-console');
+    await expect(consolePanel).toBeVisible();
+
+    await consolePanel.getByTestId('live-ops-tab-latency').click();
+
+    const row = consolePanel.getByTestId(
+      'latency-row-deals.getActivityOfferPlacements',
+    );
+    await expect(row).toBeVisible();
+    await expect(row).toContainText(/n=\d+/);
+  });
 });

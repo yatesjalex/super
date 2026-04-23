@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { getQueryKey } from '@trpc/react-query';
+import { eventsTailStore } from '@/lib/telemetry/eventsTail';
 import { trpc } from '@/lib/trpc';
 import type { ActivityEvent } from '@/server/events/types';
 import { applyEvent, type ActivityResponse } from './applyEvent';
@@ -91,6 +92,7 @@ export function useActivitySubscription(): ActivitySubscriptionState {
       });
       getOptimisticStore().resolveEvent(event);
       saveLastEventId(event.seq);
+      eventsTailStore.push(event);
     },
     [queryClient],
   );

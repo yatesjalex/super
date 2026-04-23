@@ -1,7 +1,19 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { eventsTailStore } from '@/lib/telemetry/eventsTail';
 import type { PositionedOffer } from '../hooks/useActivityOfferPlacements';
 import { PartnerSimulator } from './PartnerSimulator';
+
+function Wrapper({ children }: { children: ReactNode }) {
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>;
+}
+
+function renderPanel(ui: React.ReactElement) {
+  return render(ui, { wrapper: Wrapper });
+}
 
 function makeOffer(overrides: Partial<PositionedOffer['offer']> = {}): PositionedOffer {
   const offer = {
@@ -52,35 +64,37 @@ const fetchMock = vi.fn();
 beforeEach(() => {
   fetchMock.mockReset();
   vi.stubGlobal('fetch', fetchMock);
+  eventsTailStore.reset();
 });
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  eventsTailStore.reset();
 });
 
 describe('PartnerSimulator', () => {
   it('renders a collapsed toggle button by default', () => {
-    render(<PartnerSimulator offers={[makeOffer()]} />);
+    renderPanel(<PartnerSimulator offers={[makeOffer()]} />);
     expect(screen.getByTestId('partner-simulator-toggle')).toBeInTheDocument();
     expect(screen.queryByTestId('partner-simulator-panel')).not.toBeInTheDocument();
   });
 
   it('expands to a full panel when toggle is clicked', () => {
-    render(<PartnerSimulator offers={[makeOffer()]} />);
+    renderPanel(<PartnerSimulator offers={[makeOffer()]} />);
     fireEvent.click(screen.getByTestId('partner-simulator-toggle'));
     expect(screen.getByTestId('partner-simulator-panel')).toBeInTheDocument();
   });
 
   it('fires POST /api/webhooks/partner with a signed body and records the outcome', async () => {
     fetchMock.mockResolvedValueOnce(
-      new Response(JSON.stringify({ event_seq: 7, duplicate: false }), {
+      new Response(JSON.stringify({ event_seq: 7, duplicate: false, events: [] }), {
         status: 202,
         headers: { 'content-type': 'application/json' },
       }),
     );
 
     const offer = makeOffer();
-    render(<PartnerSimulator offers={[offer]} />);
+    renderPanel(<PartnerSimulator offers={[offer]} />);
     fireEvent.click(screen.getByTestId('partner-simulator-toggle'));
 
     const offerSelect = screen.getByTestId('partner-simulator-offer');
@@ -109,9 +123,54 @@ describe('PartnerSimulator', () => {
     await waitFor(() => expect(screen.getByText(/seq=7/)).toBeInTheDocument());
   });
 
+  it('pushes server-returned events into the events tail immediately (no SSE dependency)', async () => {
+    const serverEvents = [
+      {
+        seq: 42,
+        kind: 'partner_webhook_received',
+        at: '2026-04-22T00:00:00Z',
+        actor: { kind: 'partner', slug: 'adjoe' },
+        offer_id: 'offer-1',
+        event_name: 'reward_paid',
+        idempotency_key: 'evt_pay',
+      },
+      {
+        seq: 43,
+        kind: 'activity_status_changed',
+        at: '2026-04-22T00:00:00Z',
+        actor: { kind: 'partner', slug: 'adjoe' },
+        offer_id: 'offer-1',
+        from: 'IN_PROGRESS',
+        to: 'COMPLETED',
+        reason: 'reward_paid',
+      },
+    ];
+    fetchMock.mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({ event_seq: 42, duplicate: false, events: serverEvents }),
+        { status: 202, headers: { 'content-type': 'application/json' } },
+      ),
+    );
+
+    const offer = makeOffer();
+    renderPanel(<PartnerSimulator offers={[offer]} />);
+    fireEvent.click(screen.getByTestId('partner-simulator-toggle'));
+    fireEvent.change(screen.getByTestId('partner-simulator-offer'), {
+      target: { value: offer.offer.id },
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('partner-simulator-fire'));
+    });
+
+    await waitFor(() => {
+      const seqs = eventsTailStore.getSnapshot().map((e) => e.seq);
+      expect(seqs).toEqual([43, 42]);
+    });
+  });
+
   it('requires a milestone id when event_name is milestone_completed', () => {
     const offer = makeOffer();
-    render(<PartnerSimulator offers={[offer]} />);
+    renderPanel(<PartnerSimulator offers={[offer]} />);
     fireEvent.click(screen.getByTestId('partner-simulator-toggle'));
     fireEvent.change(screen.getByTestId('partner-simulator-offer'), {
       target: { value: offer.offer.id },
