@@ -199,9 +199,10 @@ test.describe('My Activity v2 — live platform', () => {
       timeout: 10_000,
     });
 
-    // Recommendation footer drives the next-step action button.
+    // Recommendation footer drives the next-step action button. The seeded
+    // issue id assertion above already proves we're on the scripted demo
+    // path, so no separate banner check is needed.
     await expect(drawer.getByRole('button', { name: 'Re-check attribution' })).toBeVisible();
-    await expect(drawer.getByText(/Demo mode/)).toBeVisible();
   });
 
   test('SSE resume: missed events replay via Last-Event-ID after reconnect', async ({

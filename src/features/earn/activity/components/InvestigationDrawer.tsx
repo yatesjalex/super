@@ -30,11 +30,16 @@ function labelForTool(name: string): string {
   return TOOL_LABELS[name] ?? name;
 }
 
+export type InvestigationRecommendedAction = 'recheck_attribution' | 'contact_support';
+
 type Props = {
   offer: ActivityOffer | null;
   open: boolean;
   onClose: () => void;
-  onRecommendedAction?: (offer: ActivityOffer, action: 'recheck_attribution') => void;
+  onRecommendedAction?: (offer: ActivityOffer, action: InvestigationRecommendedAction) => void;
+  // True while a recommended-action mutation is in flight. Drawer keeps the
+  // button disabled and shows a spinner so the user gets clear feedback.
+  recommendedActionPending?: boolean;
 };
 
 export function InvestigationDrawer({
@@ -42,6 +47,7 @@ export function InvestigationDrawer({
   open,
   onClose,
   onRecommendedAction,
+  recommendedActionPending = false,
 }: Props) {
   const theme = useTheme();
   const offerId = offer?.id ?? null;
@@ -75,14 +81,16 @@ export function InvestigationDrawer({
         pending: false,
       }))
     : investigation.toolCalls;
-  const demoMode = cachedQuery.data?.demo_mode === true || investigation.mode === 'demo';
 
   const displayAnswer = useMemo(() => stripRecommendedSection(answer), [answer]);
 
   const handleRecommendedClick = useCallback(() => {
     if (!offer || !recommendation) return;
-    if (recommendation.action === 'recheck_attribution') {
-      onRecommendedAction?.(offer, 'recheck_attribution');
+    if (
+      recommendation.action === 'recheck_attribution' ||
+      recommendation.action === 'contact_support'
+    ) {
+      onRecommendedAction?.(offer, recommendation.action);
     }
   }, [offer, recommendation, onRecommendedAction]);
 
@@ -210,33 +218,27 @@ export function InvestigationDrawer({
               <Typography variant="body2" sx={{ color: 'text.primary' }}>
                 {recommendation.label}
               </Typography>
-              {recommendation.action === 'recheck_attribution' && onRecommendedAction && (
-                <Button
-                  variant="contained"
-                  onClick={handleRecommendedClick}
-                  sx={{ alignSelf: 'flex-start' }}
-                >
-                  Re-check attribution
-                </Button>
-              )}
-            </Box>
-          )}
-
-          {demoMode && (
-            <Box
-              sx={{
-                px: 3,
-                py: 1,
-                borderTop: `1px solid ${theme.palette.divider}`,
-                backgroundColor: theme.palette.surface.muted,
-              }}
-            >
-              <Typography
-                variant="caption"
-                sx={{ color: 'text.secondary', fontStyle: 'italic' }}
-              >
-                Demo mode — set <code>ANTHROPIC_API_KEY</code> to run real investigations.
-              </Typography>
+              {(recommendation.action === 'recheck_attribution' ||
+                recommendation.action === 'contact_support') &&
+                onRecommendedAction && (
+                  <Button
+                    variant="contained"
+                    onClick={handleRecommendedClick}
+                    disabled={recommendedActionPending}
+                    startIcon={
+                      recommendedActionPending ? (
+                        <CircularProgress size={14} color="inherit" />
+                      ) : undefined
+                    }
+                    sx={{ alignSelf: 'flex-start' }}
+                  >
+                    {recommendation.action === 'recheck_attribution'
+                      ? recommendedActionPending
+                        ? 'Re-checking…'
+                        : 'Re-check attribution'
+                      : 'Contact support'}
+                  </Button>
+                )}
             </Box>
           )}
         </Box>

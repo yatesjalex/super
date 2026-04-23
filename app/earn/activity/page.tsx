@@ -104,8 +104,18 @@ export default function MyActivityPage() {
   const [comingSoonFeature, setComingSoonFeature] = useState<string | null>(null);
   const [investigationOffer, setInvestigationOffer] = useState<ActivityOffer | null>(null);
 
-  const simulatePartnerWebhook = trpc.deals.simulatePartnerWebhook.useMutation();
   const applyServerEvents = useApplyServerEvents();
+  const simulatePartnerWebhook = trpc.deals.simulatePartnerWebhook.useMutation({
+    // Apply the events the server just appended directly to the cache. On
+    // Vercel the webhook Lambda, SSE Lambda, and tRPC Lambda can be different
+    // instances, so relying on SSE/polling to echo back is unreliable — the
+    // response-carried events are the authoritative path.
+    onSuccess: ({ data }) => applyServerEvents(data.events as ActivityEvent[]),
+    // Close the drawer only once the server has processed the webhook. Without
+    // this the drawer slams shut while the mutation is mid-flight and the
+    // card visibly morphs a beat later — the user can miss cause-and-effect.
+    onSettled: () => setInvestigationOffer(null),
+  });
 
   const openComingSoon = useCallback((feature: string) => {
     setComingSoonFeature(feature);
@@ -175,25 +185,26 @@ export default function MyActivityPage() {
   }, []);
 
   const handleInvestigationRecommendedAction = useCallback(
-    (offer: ActivityOffer, action: 'recheck_attribution') => {
+    (offer: ActivityOffer, action: 'recheck_attribution' | 'contact_support') => {
       track('my_activity_investigation_action_clicked', {
         offer_id: offer.id,
         action,
       });
-      simulatePartnerWebhook.mutate(
-        {
+      if (action === 'recheck_attribution') {
+        // Drawer stays open until onSettled fires (see mutation config); the
+        // disabled button + spinner gives visible feedback in the meantime.
+        simulatePartnerWebhook.mutate({
           partner_slug: offer.partner_slug,
           event_name: 'attribution_verified',
           offer_id: offer.id,
           idempotency_key: `investigation-${offer.id}-${Date.now()}`,
-        },
-        {
-          onSuccess: ({ data }) => applyServerEvents(data.events as ActivityEvent[]),
-        },
-      );
-      setInvestigationOffer(null);
+        });
+      } else {
+        openComingSoon('Contact support');
+        setInvestigationOffer(null);
+      }
     },
-    [applyServerEvents, simulatePartnerWebhook],
+    [simulatePartnerWebhook, openComingSoon],
   );
 
   const handleCardClick = useCallback(
@@ -300,6 +311,26 @@ export default function MyActivityPage() {
           </Alert>
         )}
 
+        {subscription.status === 'offline' && (
+          <Box
+            role="status"
+            aria-live="polite"
+            sx={{
+              mb: 3,
+              px: 2,
+              py: 1.25,
+              borderRadius: 2,
+              backgroundColor: 'rgba(100, 116, 139, 0.08)',
+              border: '1px solid rgba(100, 116, 139, 0.18)',
+              color: '#475569',
+              fontSize: 13,
+              lineHeight: 1.5,
+            }}
+          >
+            Working offline \u2014 changes will sync when you reconnect.
+          </Box>
+        )}
+
         {needsAttention.length > 0 && (
           <NeedsAttentionStrip
             count={needsAttention.length}
@@ -364,6 +395,7 @@ export default function MyActivityPage() {
           open={investigationOffer !== null}
           onClose={handleInvestigationClose}
           onRecommendedAction={handleInvestigationRecommendedAction}
+          recommendedActionPending={simulatePartnerWebhook.isPending}
         />
       </Box>
 
