@@ -239,6 +239,7 @@ export default function MyActivityPage() {
           isRefreshing={isRefreshing}
           connectionStatus={subscription.status}
           lastEventAt={subscription.lastEventAt}
+          eventsReceived={subscription.eventsReceived}
         />
 
         {isError && (

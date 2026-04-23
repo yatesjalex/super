@@ -1,12 +1,12 @@
 'use client';
 
 import Box from '@mui/material/Box';
-import LinearProgress from '@mui/material/LinearProgress';
 import Typography from '@mui/material/Typography';
 import { useTheme } from '@mui/material/styles';
 import { tileColorForId } from '../lib/tileColor';
 import type { ActivityOffer } from '../lib/types';
 import { GlassCard } from './GlassCard';
+import { MilestoneProgress } from './MilestoneProgress';
 import { OfferTile } from './OfferTile';
 import { StatusPill } from './StatusPill';
 
@@ -108,18 +108,9 @@ export function OfferActivityCardInProgress({ offer, onClick }: Props) {
         <Typography sx={{ fontSize: 12, color: 'text.secondary', mb: 1.25 }}>
           {category}
         </Typography>
-        <LinearProgress
-          variant="determinate"
-          value={percent}
-          aria-label="Milestone progress"
-          aria-valuenow={percent}
-          aria-valuemin={0}
-          aria-valuemax={100}
-          sx={{
-            mb: 0.75,
-            '& .MuiLinearProgress-bar': { backgroundColor: tone.main },
-          }}
-        />
+        <Box sx={{ mb: 0.75 }}>
+          <MilestoneProgress percent={percent} color={tone.main} />
+        </Box>
         <Box
           sx={{
             display: 'flex',

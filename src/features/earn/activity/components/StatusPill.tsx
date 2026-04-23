@@ -1,7 +1,8 @@
 'use client';
 
-import Box from '@mui/material/Box';
+import { motion } from 'motion/react';
 import { useTheme } from '@mui/material/styles';
+import { STATUS_SPRING } from '@/lib/motion/constants';
 import type { ActivityStatus } from '../lib/deriveActivityStatus';
 
 const LABELS: Record<ActivityStatus, string> = {
@@ -16,35 +17,43 @@ export function StatusPill({ status }: { status: ActivityStatus }) {
   const tone = theme.palette.activity[status];
 
   return (
-    <Box
-      component="span"
+    <motion.span
       role="status"
-      sx={{
+      layout
+      initial={false}
+      animate={{
+        backgroundColor: tone.soft,
+        color: tone.onSoft,
+        borderColor: tone.border,
+      }}
+      transition={STATUS_SPRING}
+      style={{
         display: 'inline-flex',
         alignItems: 'center',
-        gap: 0.75,
-        px: 1.25,
-        py: 0.375,
+        gap: 6,
+        paddingInline: 10,
+        paddingBlock: 3,
         borderRadius: 999,
         fontSize: 12,
         fontWeight: 600,
         lineHeight: 1.4,
-        color: tone.onSoft,
-        backgroundColor: tone.soft,
-        border: `1px solid ${tone.border}`,
+        borderStyle: 'solid',
+        borderWidth: 1,
         whiteSpace: 'nowrap',
       }}
     >
-      <Box
+      <motion.span
         aria-hidden
-        sx={{
+        animate={{ backgroundColor: tone.main }}
+        transition={STATUS_SPRING}
+        style={{
           width: 6,
           height: 6,
           borderRadius: '50%',
-          backgroundColor: tone.main,
+          display: 'inline-block',
         }}
       />
       {LABELS[status]}
-    </Box>
+    </motion.span>
   );
 }

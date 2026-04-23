@@ -3,6 +3,7 @@ import { Poppins } from 'next/font/google';
 import { AppRouterCacheProvider } from '@mui/material-nextjs/v15-appRouter';
 import { ThemeProvider } from '@mui/material/styles';
 import CssBaseline from '@mui/material/CssBaseline';
+import { MotionConfig } from 'motion/react';
 import theme from '@/theme/muiTheme';
 import { TrpcProvider } from '@/lib/trpcProvider';
 
@@ -28,7 +29,9 @@ export default function RootLayout({
         <AppRouterCacheProvider>
           <ThemeProvider theme={theme}>
             <CssBaseline />
-            <TrpcProvider>{children}</TrpcProvider>
+            <MotionConfig reducedMotion="user">
+              <TrpcProvider>{children}</TrpcProvider>
+            </MotionConfig>
           </ThemeProvider>
         </AppRouterCacheProvider>
       </body>
