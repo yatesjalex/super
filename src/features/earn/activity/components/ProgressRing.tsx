@@ -24,11 +24,18 @@ export function ProgressRing({
   const rafRef = useRef<number | null>(null);
 
   useEffect(() => {
-    const start = performance.now();
     const target = Math.max(0, Math.min(100, percent));
+    const start = performance.now();
 
-    const tick = (now: number) => {
-      const t = Math.min(1, (now - start) / duration);
+    // Sample the clock inside the tick instead of trusting the RAF-provided
+    // `now`. jsdom's RAF timestamp can come from a different clock origin
+    // than `performance.now()`, so mixing the two yields either a negative
+    // `t` (renders wild negatives) or a `t` that never advances past 0
+    // (stuck at 0%). Reading `performance.now()` on every tick guarantees a
+    // monotonic, same-origin delta. Clamp is defence in depth.
+    const tick = () => {
+      const now = performance.now();
+      const t = Math.max(0, Math.min(1, (now - start) / duration));
       const eased = 1 - Math.pow(1 - t, 3);
       setAnimated(target * eased);
       if (t < 1) {

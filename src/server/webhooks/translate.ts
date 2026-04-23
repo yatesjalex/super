@@ -60,14 +60,19 @@ export function translatePartnerWebhook(
 
   const effects: ActivityEventInput[] = [];
 
+  // On Vercel Fluid Compute, partner webhooks and the SSE/polling channel
+  // the client hydrates from can land on different Node.js instances with
+  // divergent in-memory state. The patch below must describe the canonical
+  // target state — not a diff against *this* lambda's snapshot — so a
+  // client whose view advanced on a different lambda still reconciles to
+  // the right bucket. Always emitting _bucket is a no-op when they agree
+  // and a self-heal when they don't.
   switch (payload.event_name) {
     case 'attribution_verified': {
       const patch: OfferPatch = {
         user_offer_activity: { status: 'IN_PROGRESS' },
+        _bucket: 'in_progress',
       };
-      if (snapshot._bucket !== 'in_progress') {
-        patch._bucket = 'in_progress';
-      }
       if (snapshot._startedAtMinutesAgo == null) {
         patch._startedAtMinutesAgo = 0;
       }
@@ -85,10 +90,8 @@ export function translatePartnerWebhook(
     case 'attribution_failed': {
       const patch: OfferPatch = {
         user_offer_activity: { status: 'RETRY' },
+        _bucket: 'pending',
       };
-      if (snapshot._bucket !== 'pending') {
-        patch._bucket = 'pending';
-      }
       effects.push({ kind: 'offer_updated', actor, offer_id: payload.offer_id, patch });
       effects.push({
         kind: 'activity_status_changed',
@@ -103,10 +106,8 @@ export function translatePartnerWebhook(
     case 'reward_paid': {
       const patch: OfferPatch = {
         user_offer_activity: { status: 'COMPLETED' },
+        _bucket: 'completed',
       };
-      if (snapshot._bucket !== 'completed') {
-        patch._bucket = 'completed';
-      }
       if (snapshot._lastCompletedAtMinutesAgo == null) {
         patch._lastCompletedAtMinutesAgo = 0;
       }

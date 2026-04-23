@@ -27,8 +27,15 @@ export function AnimatedNumber({
     const start = performance.now();
     const target = Number.isFinite(value) ? value : 0;
 
-    const tick = (now: number) => {
-      const t = Math.min(1, (now - start) / duration);
+    // Sample the clock inside the tick instead of trusting the RAF-provided
+    // `now`. jsdom's RAF timestamp can come from a different clock origin
+    // than `performance.now()`, so mixing the two yields either negative
+    // easing (renders wild negatives) or a delta that never grows (stuck at
+    // 0). Reading `performance.now()` each tick guarantees a monotonic,
+    // same-origin delta.
+    const tick = () => {
+      const now = performance.now();
+      const t = Math.max(0, Math.min(1, (now - start) / duration));
       const eased = 1 - Math.pow(1 - t, 3);
       setDisplay(target * eased);
       if (t < 1) {
