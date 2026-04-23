@@ -64,7 +64,7 @@ describe('LiveOpsConsole', () => {
     });
   });
 
-  it('shows per-procedure latency rows with recorded samples', async () => {
+  it('shows the last sample instead of repeated percentiles when fewer than 5 samples are recorded', async () => {
     renderWithTheme(<LiveOpsConsole subscription={baseSubscription()} />);
     act(() => {
       fireEvent.click(screen.getByTestId('live-ops-dockbar'));
@@ -73,14 +73,41 @@ describe('LiveOpsConsole', () => {
       fireEvent.click(screen.getByTestId('live-ops-tab-latency'));
     });
     act(() => {
-      latencyStore.record('deals.getActivityOfferPlacements', 50);
-      latencyStore.record('deals.getActivityOfferPlacements', 150);
+      latencyStore.record('deals.getActivityOfferPlacements', 1182);
     });
 
     await waitFor(() => {
-      expect(
-        screen.getByTestId('latency-row-deals.getActivityOfferPlacements').textContent,
-      ).toMatch(/n=2/);
+      const text = screen.getByTestId(
+        'latency-row-deals.getActivityOfferPlacements',
+      ).textContent;
+      expect(text).toMatch(/n=1/);
+      expect(text).toMatch(/last 1182 ms/);
+      expect(text).not.toMatch(/p50/);
+    });
+  });
+
+  it('shows p50/p95/p99 once at least 5 samples are recorded', async () => {
+    renderWithTheme(<LiveOpsConsole subscription={baseSubscription()} />);
+    act(() => {
+      fireEvent.click(screen.getByTestId('live-ops-dockbar'));
+    });
+    act(() => {
+      fireEvent.click(screen.getByTestId('live-ops-tab-latency'));
+    });
+    act(() => {
+      for (const ms of [10, 20, 30, 40, 50]) {
+        latencyStore.record('deals.getActivityOfferPlacements', ms);
+      }
+    });
+
+    await waitFor(() => {
+      const text = screen.getByTestId(
+        'latency-row-deals.getActivityOfferPlacements',
+      ).textContent;
+      expect(text).toMatch(/n=5/);
+      expect(text).toMatch(/p50/);
+      expect(text).toMatch(/p95/);
+      expect(text).toMatch(/p99/);
     });
   });
 
