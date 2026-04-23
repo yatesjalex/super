@@ -3,6 +3,7 @@
 import { useState, type ReactNode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { httpBatchLink } from '@trpc/client';
+import { latencyLink } from './telemetry/latencyLink';
 import { trpc } from './trpc';
 
 function forwardScenario(input: RequestInfo | URL): string {
@@ -26,6 +27,7 @@ export function TrpcProvider({ children }: { children: ReactNode }) {
   const [client] = useState(() =>
     trpc.createClient({
       links: [
+        latencyLink,
         httpBatchLink({
           url: '/api/trpc',
           fetch(input, init) {
