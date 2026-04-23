@@ -22,6 +22,8 @@ import type {
   ScenarioKey,
 } from '../events/types';
 import { PARTNER_EVENT_NAMES } from '../webhooks/translate';
+import { findCachedInvestigation } from '../ai/cache';
+import { isDemoMode } from '../ai/anthropic';
 
 const eventSchema = z.object({
   id: z.string(),
@@ -416,6 +418,65 @@ export const dealsRouter = router({
       });
       reprojectOffer(input.id);
       return { data: { id: input.id, deleted: true } };
+    }),
+
+  getInvestigation: publicProcedure
+    .input(z.object({ offer_id: z.string().min(1) }))
+    .output(
+      z.object({
+        at_seq: z.number(),
+        demo_mode: z.boolean(),
+        cached: z
+          .object({
+            at_seq: z.number(),
+            summary: z.string(),
+            recommendation: z
+              .object({
+                label: z.string(),
+                action: z.enum(['recheck_attribution', 'contact_support', 'wait']),
+                partner_event: z
+                  .enum(['attribution_verified', 'attribution_failed'])
+                  .optional(),
+              })
+              .nullable(),
+            tool_calls: z.array(
+              z.object({
+                id: z.string(),
+                name: z.string(),
+                input: z.record(z.unknown()),
+                output: z.unknown(),
+              }),
+            ),
+          })
+          .nullable(),
+      }),
+    )
+    .query(({ input }) => {
+      if (!getDealsState().store.has(input.offer_id)) {
+        throw new TRPCError({
+          code: 'NOT_FOUND',
+          message: `No activity offer placement found with id "${input.offer_id}"`,
+        });
+      }
+      const atSeq = getLatestSeq();
+      const cached = findCachedInvestigation(input.offer_id, atSeq);
+      return {
+        at_seq: atSeq,
+        demo_mode: isDemoMode(),
+        cached: cached
+          ? {
+              at_seq: cached.at_seq,
+              summary: cached.summary,
+              recommendation: cached.recommendation,
+              tool_calls: cached.tool_calls.map((call) => ({
+                id: call.id,
+                name: call.name,
+                input: call.input,
+                output: call.output,
+              })),
+            }
+          : null,
+      };
     }),
 
   simulatePartnerWebhook: publicProcedure

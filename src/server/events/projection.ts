@@ -24,6 +24,7 @@ function applyEvent(
       };
     case 'partner_webhook_received':
     case 'event_milestone_completed':
+    case 'investigation_completed':
       return current;
   }
 }

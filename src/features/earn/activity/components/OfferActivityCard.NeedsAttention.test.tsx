@@ -74,4 +74,32 @@ describe('OfferActivityCardNeedsAttention', () => {
     expect(onTryAgainClick).toHaveBeenCalled();
     expect(onSupportClick).not.toHaveBeenCalled();
   });
+
+  it('renders "Why is this stuck?" only when onInvestigateClick is provided', () => {
+    const { rerender } = renderWithTheme(
+      <OfferActivityCardNeedsAttention offer={makeOffer()} />,
+    );
+    expect(screen.queryByRole('button', { name: /Why is this stuck/ })).not.toBeInTheDocument();
+    rerender(
+      <OfferActivityCardNeedsAttention offer={makeOffer()} onInvestigateClick={() => {}} />,
+    );
+    expect(screen.getByRole('button', { name: /Why is this stuck/ })).toBeInTheDocument();
+  });
+
+  it('fires onInvestigateClick without triggering onSupportClick', async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    const onSupportClick = vi.fn();
+    const onInvestigateClick = vi.fn();
+    const offer = makeOffer({ id: 'offer-99' });
+    renderWithTheme(
+      <OfferActivityCardNeedsAttention
+        offer={offer}
+        onSupportClick={onSupportClick}
+        onInvestigateClick={onInvestigateClick}
+      />,
+    );
+    await user.click(screen.getByRole('button', { name: /Why is this stuck/ }));
+    expect(onInvestigateClick).toHaveBeenCalledWith(offer);
+    expect(onSupportClick).not.toHaveBeenCalled();
+  });
 });

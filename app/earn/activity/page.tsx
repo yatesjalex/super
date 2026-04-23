@@ -16,6 +16,7 @@ import {
 } from '@/features/earn/activity/components/AdaSupportMock';
 import { ChipTabs } from '@/features/earn/activity/components/ChipTabs';
 import { ComingSoonModal } from '@/features/earn/activity/components/ComingSoonModal';
+import { InvestigationDrawer } from '@/features/earn/activity/components/InvestigationDrawer';
 import { MyActivityPageHeader } from '@/features/earn/activity/components/MyActivityPageHeader';
 import { NeedsAttentionStrip } from '@/features/earn/activity/components/NeedsAttentionStrip';
 import { PinkHero } from '@/features/earn/activity/components/PinkHero';
@@ -26,6 +27,7 @@ import { deriveActivityTotals } from '@/features/earn/activity/lib/deriveActivit
 import type { ActivityOffer } from '@/features/earn/activity/lib/types';
 import { track } from '@/lib/analytics';
 import { useActivitySubscription } from '@/lib/realtime/useActivitySubscription';
+import { trpc } from '@/lib/trpc';
 
 function LoadingState() {
   return (
@@ -95,6 +97,9 @@ export default function MyActivityPage() {
   const [adaPayload, setAdaPayload] = useState<AdaSupportPayload | null>(null);
   const [tab, setTab] = useState<'for_you' | 'activity' | 'offers'>('activity');
   const [comingSoonFeature, setComingSoonFeature] = useState<string | null>(null);
+  const [investigationOffer, setInvestigationOffer] = useState<ActivityOffer | null>(null);
+
+  const simulatePartnerWebhook = trpc.deals.simulatePartnerWebhook.useMutation();
 
   const openComingSoon = useCallback((feature: string) => {
     setComingSoonFeature(feature);
@@ -152,6 +157,32 @@ export default function MyActivityPage() {
       openComingSoon('Resolve flow');
     },
     [openComingSoon],
+  );
+
+  const handleInvestigateClick = useCallback((offer: ActivityOffer) => {
+    track('my_activity_investigate_clicked', { offer_id: offer.id });
+    setInvestigationOffer(offer);
+  }, []);
+
+  const handleInvestigationClose = useCallback(() => {
+    setInvestigationOffer(null);
+  }, []);
+
+  const handleInvestigationRecommendedAction = useCallback(
+    (offer: ActivityOffer, action: 'recheck_attribution') => {
+      track('my_activity_investigation_action_clicked', {
+        offer_id: offer.id,
+        action,
+      });
+      simulatePartnerWebhook.mutate({
+        partner_slug: offer.partner_slug,
+        event_name: 'attribution_verified',
+        offer_id: offer.id,
+        idempotency_key: `investigation-${offer.id}-${Date.now()}`,
+      });
+      setInvestigationOffer(null);
+    },
+    [simulatePartnerWebhook],
   );
 
   const handleCardClick = useCallback(
@@ -292,6 +323,7 @@ export default function MyActivityPage() {
               itemMinWidth={360}
               onSupportClick={(offer) => handleSupportClick(offer, 'needs_attention')}
               onTryAgainClick={handleTryAgainClick}
+              onInvestigateClick={handleInvestigateClick}
             />
             <ActivitySection
               title="Rewarded"
@@ -314,6 +346,13 @@ export default function MyActivityPage() {
           open={comingSoonFeature !== null}
           feature={comingSoonFeature}
           onClose={closeComingSoon}
+        />
+
+        <InvestigationDrawer
+          offer={investigationOffer}
+          open={investigationOffer !== null}
+          onClose={handleInvestigationClose}
+          onRecommendedAction={handleInvestigationRecommendedAction}
         />
       </Box>
 

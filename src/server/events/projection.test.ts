@@ -164,4 +164,24 @@ describe('projectOfferFromEvents', () => {
     snapshot!.title = 'Mutated';
     expect(createdEvent.payload.title).toBe('Original Title');
   });
+
+  it('ignores investigation_completed events (audit-only)', () => {
+    const investigation: ActivityEvent = {
+      seq: 2,
+      kind: 'investigation_completed',
+      at: '2026-04-22T12:15:00.000Z',
+      actor: { kind: 'system' },
+      offer_id: 'offer-1',
+      at_seq: 1,
+      summary: 'The offer is stuck because of `ios_attribution_lag_24h`.',
+      recommendation: {
+        label: 'Re-check attribution',
+        action: 'recheck_attribution',
+        partner_event: 'attribution_verified',
+      },
+      tool_calls: [],
+    };
+    const snapshot = projectOfferFromEvents([createdEvent, investigation]);
+    expect(snapshot).toEqual(baseSnapshot);
+  });
 });
