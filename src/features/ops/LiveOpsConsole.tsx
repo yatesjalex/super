@@ -369,7 +369,9 @@ function LatencyRow({
           data-testid={`latency-row-${label}`}
         >
           {hasData
-            ? `n=${summary.n}  p50 ${formatMs(summary.p50)}  p95 ${formatMs(summary.p95)}  p99 ${formatMs(summary.p99)}`
+            ? summary.n < 5
+              ? `n=${summary.n}  last ${formatMs(summary.last ?? 0)}`
+              : `n=${summary.n}  p50 ${formatMs(summary.p50)}  p95 ${formatMs(summary.p95)}  p99 ${formatMs(summary.p99)}`
             : 'no samples'}
         </Typography>
       </Box>
