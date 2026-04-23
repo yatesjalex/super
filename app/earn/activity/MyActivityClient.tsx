@@ -136,15 +136,6 @@ export default function MyActivityClient() {
   const [comingSoonFeature, setComingSoonFeature] = useState<string | null>(null);
   const [investigationOffer, setInvestigationOffer] = useState<ActivityOffer | null>(null);
 
-  // Latch dialog chunks to "loaded forever after first open" — keeps close
-  // animations intact without paying their cost on initial paint.
-  const adaMountedRef = useRef(false);
-  if (adaPayload !== null) adaMountedRef.current = true;
-  const comingSoonMountedRef = useRef(false);
-  if (comingSoonFeature !== null) comingSoonMountedRef.current = true;
-  const investigationMountedRef = useRef(false);
-  if (investigationOffer !== null) investigationMountedRef.current = true;
-
   const simulatePartnerWebhook = trpc.deals.simulatePartnerWebhook.useMutation({
     // Close the drawer only once the server has processed the webhook. Without
     // this the drawer slams shut while the mutation is mid-flight and the
@@ -438,32 +429,26 @@ export default function MyActivityClient() {
           </Box>
         )}
 
-        {adaMountedRef.current && (
-          <AdaSupportMock
-            open={adaPayload !== null}
-            payload={adaPayload}
-            onClose={closeAda}
-            onContinue={handleAdaContinue}
-          />
-        )}
+        <AdaSupportMock
+          open={adaPayload !== null}
+          payload={adaPayload}
+          onClose={closeAda}
+          onContinue={handleAdaContinue}
+        />
 
-        {comingSoonMountedRef.current && (
-          <ComingSoonModal
-            open={comingSoonFeature !== null}
-            feature={comingSoonFeature}
-            onClose={closeComingSoon}
-          />
-        )}
+        <ComingSoonModal
+          open={comingSoonFeature !== null}
+          feature={comingSoonFeature}
+          onClose={closeComingSoon}
+        />
 
-        {investigationMountedRef.current && (
-          <InvestigationDrawer
-            offer={investigationOffer}
-            open={investigationOffer !== null}
-            onClose={handleInvestigationClose}
-            onRecommendedAction={handleInvestigationRecommendedAction}
-            recommendedActionPending={simulatePartnerWebhook.isPending}
-          />
-        )}
+        <InvestigationDrawer
+          offer={investigationOffer}
+          open={investigationOffer !== null}
+          onClose={handleInvestigationClose}
+          onRecommendedAction={handleInvestigationRecommendedAction}
+          recommendedActionPending={simulatePartnerWebhook.isPending}
+        />
 
         <ConflictToast offerLookup={offerLookup} />
       </Box>
